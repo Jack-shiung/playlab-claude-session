@@ -1,0 +1,270 @@
+.env.dev: Operation not permitted
+.env.dev.eu9: Operation not permitted
+.env.dev.eu9.tc: Operation not permitted
+.env.dev.josh: Operation not permitted
+.env.dev.ph.tc: Operation not permitted
+.env.dev.richapi-sw: Operation not permitted
+.env.dev.richapi-sw.tc: Operation not permitted
+.env.dev.richapi-tw: Operation not permitted
+.env.dev.richapi-tw.tc: Operation not permitted
+.env.dev.tc: Operation not permitted
+.env.prod: Operation not permitted
+.env.prod.22foc.tc: Operation not permitted
+.env.prod.champ999.tc: Operation not permitted
+.env.prod.eu9: Operation not permitted
+.env.prod.eu9.tc: Operation not permitted
+.env.prod.josh: Operation not permitted
+.env.prod.juibs.tc: Operation not permitted
+.env.prod.ph.tc: Operation not permitted
+.env.prod.richapi-tw.tc: Operation not permitted
+.env.prod.tc: Operation not permitted
+ M .gitignore
+ M src/components/base/router/index.vue
+22944b0 feat: [IB-620] redesign PH Keno Combinations bet page (plan B)
+134b4f9 feat: [IB-620] switch non-Turbo KENO periods over WS
+9fd288f feat: [IB-620] keep KENO result rolling until latest draw is pulled over WS
+69b3931613de8dab33d7d2e0d7f19a22996dcc0a 2026-12-24 02:26:14 +0000
+---
+# feature/IB-lotto-new → staging
+
+## bada862 fix: [IB-476][FE] develop PH lotto 高频彩 (14 lottery)
+- 日期：2026-12-03
+- 改了什麼：
+  - `src/core/wsClient/client.ts`：線路無效時停止重連。連續 5 次握手失敗（socket 沒 open 過、`navigator.onLine` 不是 false）就 `giveUp()`：log、狀態設為 `disconnected`、`pause()` 停掉重連；`wanted` 和 visibilitychange / online 監聽保留，回到前景、網路恢復、`connect()` / `reconnect()` 時歸零再試一輪
+  - `suspended` 改為 `wanted && !gaveUp && hidden`，放棄重連期間頁面退回 API
+  - 改用 `webSocketFactory` 建 socket（網址、子協定同 stompjs 預設），掛 `open` 事件判斷握手成功；`new WebSocket()` 直接 throw 時也 `giveUp()`，避免狀態卡在 `connecting`
+  - `VITE_WS_URL` 在建構時由 `resolveBrokerURL` 轉成絕對 ws(s) 網址：相對路徑用目前頁面補齊、http(s) 轉 ws(s)、https 頁面的 `ws://` 視為無效；警告訊息改印原始設定值
+  - `.env.dev.ph.tc`：`VITE_WS_URL` 由 `https://staging-ph-app.huaylotto.com/app/websocket` 改為 `wss://…`
+  - `.env.prod.ph.tc`：新增 `VITE_WS_URL = "wss://ph-app.huaylotto.com/app/websocket"`（原本沒有，正式站 PH 原本不走 WS）
+  - `docs/ws-connection-flow.md`：新增 2.7 線路無效時停止重連；更新 2.1 網址轉換、2.2 webSocketFactory、2.3 狀態圖與狀態表、2.4 resume / suspended、6.1 計時器切換表、第 10 節已知限制、第 11 節驗證步驟；更新 client.ts 行號
+- 影響範圍：所有用 wsClient 的地方（Turbo 列表 / 選單 / 遊戲頁換期、結果頁 useResultPeriodWs）。正常連線、背景暫停、斷線重連、登出的行為不應改變；只有握手連續失敗時多了停止重連的路徑。prod.ph.tc 加上 VITE_WS_URL 後，正式站 PH 由「只走 API」變成走 WS（Turbo 換期、結果頁推播）
+- 測試結果：
+  - 環境：未在瀏覽器驗證
+  - build：`vite build --mode dev.ph.tc` 通過
+  - 回歸：未驗證
+  - console：未驗證
+  - code review：subagent review 一輪（找到：放棄後不會自己恢復、new WebSocket throw 時卡在 connecting、相對網址被擋、註解與 docs 不準），四點都已修；修正後自行 review diff 無新問題
+- 截圖：無
+- 未修／待確認：
+  - 已確認：dev.ph.tc、prod.ph.tc 的 `VITE_WS_URL` 都是絕對 `wss://`，網址檢查會放行
+  - 待確認：正式站 `wss://ph-app.huaylotto.com/app/websocket` 是否已部署可連（沒有的話會在約 15 秒後放棄重連、退回 API）
+  - 低：server 停機超過 15～31 秒也會放棄重連，要等回到前景、網路恢復或重新登入才再試
+  - 低：socket 有 open、之後才被 server 關掉的（STOMP ERROR、token 失效）不會放棄，照常無限重連
+  - 低：new WebSocket throw 的路徑會在 console 多一筆 stompjs 沒接住的 `Uncaught (in promise)`
+  - 待實測：console 執行 `$ws.brokerURL = 'wss://<host>/not-exist'; $ws.reconnect()`，約 15 秒後出現停止重連 log、status 為 disconnected、WS 分頁不再有新請求；切分頁再回來會再試 5 次
+
+## 1dc5e2d feat: [IB-580] add Lao (lo) and Burmese (my) languages for LAK / MMK
+- 日期：2026-12-04
+- 改了什麼：
+  - IB-580：語系選單新增 ລາວ（lo，LAK）、မြန်မာ（my，MMK），附暫用國旗 icon `lang-lo.svg` / `lang-my.svg`（自己畫的，設計出圖後替換）
+  - 新增完整翻譯：`locales/lo.js`、`my.js`（UI 947 key）、`rules/lo.js`、`rules/my.js`（36 個彩種規則）、`rules/ph/lo.js`、`rules/ph/my.js`（42 個 PH 規則）；共用詞彙表 `plans/IB-lotto/ib580-glossary-lo-my.md`
+  - `setLang`：`?lang=` / localStorage 是不支援的值時退回 en（原本 selectedLang 會變 undefined、Header 報錯）
+  - `loadLocale`：en 和目標語系同時載（allSettled），en 失敗不擋目標語系；有 pending 去重
+  - 新增 `utils/localeNames.js`（lo / my 星期、月份名稱），`format.js` 的 date-fns localeMap 加 lo / my；`lotteryTips.js` lo / my 用自建星期表、本地「和」與日期句型，Intl 不支援時退回 en-US 並快取支援結果
+  - 新增 `utils/numberLocale.js`：lo / my 金額數字一律 en-US；套用到 Thai Fast `slip-card.vue`、`thai-fast-ku/compact-history.vue`、`compact-ticket-list.vue`、`index.vue`，以及 `js/partialPlaced.js`（原本用裝置語系）
+  - `views/ticket/card.vue`：緬甸文時間格式用星期全名不加點（`eee.` 會變「全名.」）
+  - 字型：`index.html` Google Fonts 加 Noto Sans Lao / Myanmar；`base.css` body 改 `'Inter', 'Noto Sans Lao', 'Noto Sans Myanmar', sans-serif`
+- 影響範圍：語系選單（Header / sideMenu）、所有 i18n 字串、日期格式（formatDate 全站）、開獎提示、Thai Fast 金額格式、部分成立注單彈窗。en / th 行為不可變：th 的日期、開獎提示、金額格式維持原樣
+- 測試結果：
+  - 環境：Jack 本機 dev server 泰國站 `localhost:5174`、PH 站 `localhost:5555`（已登入）；我自己的 `pnpm dev`（5190–5192，sandbox 讀不到 .env 無彩種資料）只用來測語系切換；PC 1568 寬、mobile 390 寬（iframe 模擬）；Chrome（zh-TW）
+  - 語系選單出現 ລາວ / မြန်မာ 和國旗；切換後重新整理保留；API request header `lang: my`
+  - localStorage `lang=xx` 重新整理 → 退回 English，console 無錯誤
+  - 一開始就是 my 冷啟動 → en.js 與 my.js 同時在 150ms 開始載入，頁面顯示緬甸文
+  - Chrome 桌機沒有 lo / my ICU 資料（`supportedLocalesOf` 只回 th-TH），修正前開獎提示星期顯示「星期一」；修正後 lo「ວັນຈັນ - ວັນສຸກ」、my「တနင်္လာ - သောကြာ」，th / en 輸出不變
+  - formatDate（node 腳本）：en `Wednesday 07/02/24`、th `วันพุธ 07/02/24`、lo `ວັນພຸດ 07/02/24`、my `ဗုဒ္ဓဟူး 07/02/24`；注單時間 my `ဗုဒ္ဓဟူး 07/02/24 20:30:00`（不再多一個點）
+  - partialPlacedHtml（my）金額顯示 `1,234.5`
+  - 泰國站 my：首頁卡片、分類 tab（မလေးရှားထီ 等）、`next` 顯示「နောက်တစ်ကြိမ် 10/12/26」、規則頁、寮國彩規則（英文圖）、Thai Fast 30s 遊戲頁皆正常顯示、數字皆阿拉伯數字
+  - 手機 390：Tod 按鈕原本 my「ပတ်လည် ...」、lo「ໂຕດ 24 ...」數字被截掉 → 改為 `ပတ်လည်{0}` / `ໂຕດ {0}` 後 4 顆按鈕完整顯示
+  - PH 站 my：首頁、規則頁（Turbo 標題、2D 範例）正常
+  - 泰文字型：body 改回 `'Inter'` 前後截圖比對完全相同
+  - 翻譯格式檢查（esbuild 打包後逐 key 比對 en）：6 個檔 key 全齊、HTML 標籤數、placeholder、`{ } @ |` 數量一致，無寮文 / 緬甸文數字
+  - `pnpm build:dev`、`pnpm build:dev:ph` 皆通過
+  - 回歸：th 開獎提示、日期、Thai Fast 介面（泰文）目視與腳本比對不變
+  - console：無新錯誤
+  - code review：subagent 做過 code review（無 breaking）與翻譯語意 review（44 項），已修語意錯誤與跨檔不一致約 90 處、code 三項（loadLocale 並行、partialPlaced 金額、移除 missingWarn/fallbackWarn）
+- 截圖：無
+- 未修／待確認：
+  - 中：Thai Fast 下注確認彈窗、注單詳情用的 KU 精簡元件（`compact-ticket-list.vue` / `compact-history.vue` / `compact-selection.vue`）預設開啟，內含 28 處 `word(thai, english)`，lo / my 會顯示英文（未實測確認）
+  - 低：KU 下注頁（`?thaiFastDesign=ku` 才出現，仍可用）另有 45 處 `word()`；要不要保留這個版型待問 Eric / PM
+  - 低：規則頁標題 `$t(code) $t('lotto')` 各語系都重複「彩」，需改 code（`lotto` 也被拿去當 aria-label）
+  - 低：`?lang=` 大小寫未正規化（`LO` / `lo_LA` 會退回 en），login body 仍送原值；平台實際送什麼值待確認
+  - 低：401 重新登入會用 urlParams 的 lang 重設語系（原本就有）
+  - 低：歷史頁、結果頁 naive-ui 日期選擇器 lo / my 仍是英文
+  - 待確認：`FASTLOTTO_RULE` 的 `{betSchedule}` / `{drawSchedule}` 是否對調（en 原本就這樣，需看後端資料）
+  - 待母語者：緬甸 2D 慣用語（အပါ、ထိပ်/ပိတ်、R）、合數 ပေါင်းကိန်း、Round、Result 用詞
+  - 待決定：th.js `reward` 譯成「開獎結果」（原本就錯）；英文分類 tab MY/TW/PH/SG 是否改全名
+  - 待設計：rules 圖片 th / lo / my 版（盤點 doc 6 項待確認）、正式國旗 icon
+  - 未 commit：`.gitignore`、`src/components/base/router/index.vue` 是 IB-580 之前就有的改動，刻意排除
+
+## f5aa203 feat: [IB-580] add Lao / Burmese rules images and flags, group rules images by lottery
+- 日期：2026-12-10
+- 改了什麼：
+  - 加入設計交付的寮文 / 緬甸文規則圖：本地 webp 的 12 組彩種 × pc / mobile，共 46 張；`rules/lo.js`、`rules/my.js` 改指向新圖
+  - 國旗 icon `lang-lo.svg`、`lang-my.svg` 換成設計交付的版本（圖形與暫用版相同）
+  - 所有本地規則圖改成按彩種分資料夾：`/static/images/rules/{desktop,mobile}/<彩種代碼>/<語系>.webp`，共 23 個資料夾、69 張；23 張英文原圖用 git mv 搬（保留歷史）；LAOS_LOTTO_SET 共用 `LAOS_LOTTO/`；th 暫指向 `en.webp`；原本檔名有空白的 Hanoi VIP (Num Set) 手機圖改為 `mobile/HANOI_VIP_SET/en.webp`
+  - `rules/en.js`、`th.js`、`lo.js`、`my.js` 各改 25 個圖片路徑，沒有其他改動
+- 影響範圍：所有語系的規則頁本地圖片路徑（BAAC、Hanoi ×6、Lao Lotto ×2、Damacai、Magnum、SG Pools、Toto）。S3 的規則圖（BAAC 手機、GSB、THAI、14 個股票彩）不變；PH rules 沒有圖，不受影響
+- 測試結果：
+  - 環境：Jack 的 dev server http://localhost:5174（泰國站），Chrome 桌機寬度約 1176–1202px
+  - 交付圖檢查：46 張尺寸都跟原圖一致；12 組各至少開一張看，彩種名、號碼標籤跟網站字串一致，星期跟日期相符，數字為阿拉伯數字
+  - 國旗：build 產物裡 svgo 已移除 C2PA metadata，clipPath id 改成 `icon-lang-lo_a` / `icon-lang-my_a`，不會互相衝突；語言選單四個國旗都正常顯示
+  - 路徑：四個 rules 檔的 69 個路徑跟 git 裡的檔名大小寫完全一致；沒有沒被引用的圖；repo 內沒有其他地方引用舊檔名
+  - diff 檢查：rules 檔的差異只有圖片路徑
+  - 英文：Lao Lotto、Lao Lotto (Num Set)、Damacai、BAAC、Hanoi Special → 新路徑 `.../<彩種>/en.webp`，pc（naturalWidth 2901–2928）和 mobile（1411）都載入
+  - 泰文：BAAC → `desktop/BAAC_LOTTO/en.webp` 載入
+  - 寮文：Lao Lotto、Hanoi VIP (Num Set) → `lo.webp`，pc 和 mobile 都載入，畫面顯示寮文圖
+  - 緬甸文：Lao Lotto、Hanoi VIP (Num Set) → `my.webp`，pc 和 mobile 都載入，畫面顯示緬甸文圖
+  - build：`pnpm build:dev` 通過
+  - 回歸：切回英文後仍是英文圖
+  - console：未檢查
+  - code review：自行 review（差異範圍、路徑大小寫、殘留引用、語系對應），無問題
+- 截圖：無
+- 未修／待確認：
+  - 設計還沒交：S3 那 17 組的 lo / my 版，以及全部的 th 版，這些語系目前仍顯示英文圖
+  - 給設計的盤點文件「交付規格」還是舊命名（`<name>_<lang>.webp`），要改成新的資料夾結構
+  - S3 圖放在 `-stg` bucket，正式環境也是讀這裡；建議之後改成本地 webp
+
+## 09bd771 feat: [IB-580] serve all rules images locally with th / lo / my versions
+- 日期：2026-12-10
+- 改了什麼：
+  - 加入設計交付的泰文規則圖：29 組 × pc / mobile，共 58 張
+  - 加入原本放在 S3 的 17 組（BAAC 手機、GSB、THAI、14 個股票彩）的寮文、緬甸文圖，共 70 張
+  - 寮文、緬甸文既有圖換成設計重新輸出的版本（修掉卡片上緣細黑邊、SG Pools logo 修正），文字和尺寸不變
+  - 加入 S3 英文原圖轉成的 webp，共 35 張
+  - `rules/en.js`、`th.js`、`lo.js`、`my.js` 全部改成 `/static/images/rules/{desktop,mobile}/<彩種代碼>/<語系>.webp`；th 改用自己的泰文圖（原本用英文圖）；rules 不再讀 a-pilot-stg S3
+  - 187 個檔案：4 個 rules 檔 + 183 張 webp（163 新增、其餘為重新輸出的寮/緬圖）
+- 影響範圍：所有語系的規則頁圖片（30 個有圖的 rule key）。PH rules 沒有圖，不受影響。主語系檔 `th.js` 裡兩段舊的「หุ้นอียิปต์」內容仍引用 S3（既有、看起來沒在用，未動）
+- 測試結果：
+  - 環境：Jack 的 dev server http://localhost:5174（泰國站），Chrome 桌機寬度約 1176px
+  - rule key 檢查：30 個有圖的 rule key，在 en / th / lo / my 都各有 pc-view（desktop）和 mobile-view（mobile）各一張，路徑指向自己語系、四語同一個彩種資料夾、檔案都存在；跟 HEAD 相比沒有 rule key 少圖
+  - 圖檔檢查：232 張 webp（58 個資料夾 × 4 語系）檔頭都是 WEBP、sips 都能解碼，同資料夾四個語系尺寸一致；路徑跟 git 檔名大小寫一致；沒有未被引用的 webp
+  - S3 → 本地比對：35 張 en.webp 和從 S3 下載的原始 png 在 Chrome canvas 逐像素比對，尺寸相同，平均差異 0.40–0.93 / 255，差異大於 48 的像素最多 0.05%（壓縮誤差，內容相同）
+  - 內容抽查：泰文 Lao Lotto、泰國彩（mobile）、道瓊、Hanoi VIP (Num Set)、Damacai（mobile），寮文早盤日經，緬甸文 GSB、午盤恆生，彩種名 / 號碼標籤跟網站字串一致，星期跟日期相符
+  - 實際頁面：泰文埃及股、Lao Lotto → `th.webp`；英文埃及股 → 本地 `en.webp`（不再是 S3）；寮文 BAAC、GSB、泰國彩，緬甸文韓國股 → 各自語系圖；pc（naturalWidth 2818–2951）和 mobile（1407–1411）都載入
+  - diff 檢查：4 個 rules 檔只有 img src 改變
+  - build：`pnpm build:dev` 通過
+  - 回歸：英文頁面圖片內容與原 S3 相同（像素比對）
+  - console：未檢查
+  - code review：自行 review（差異範圍、S3 殘留、staged 範圍不含 png / .DS_Store / 既有改動），無問題
+- 截圖：無
+- 未修／待確認：
+  - `public/static/images/rules/*/*/en.png` 35 張（S3 原圖）未 commit，但會被打包進 dist，需刪除
+  - 主語系檔 `th.js` 兩段「หุ้นอียิปต์」舊內容引用 S3 egypt 圖，待確認是否刪除
+  - 給設計的盤點文件「交付規格」仍是舊命名
+
+## f2a604d fix: [IB-614] refresh latest draw result on PENDING_SETTLE push
+- 日期：2026-12-17
+- 改了什麼：
+  - `lotteryPeriodWs.ts`：topic 收到 `PENDING_SETTLE`（剛封盤那期開出號碼）時，用訊息的 `nextLotteryPeriodId` 再 publish 一次 `/app/lotteryDetail`。用新的 `refreshedSettledPeriodIds` 去重（同一期只送一次，連線時清掉），不受原本 10 秒的 `requestedPeriodIds` 去重影響；檔頭流程註解補第 3 點。
+  - `lottery.js` 新 action `applyLotteryPreviousPeriod(data)`：同彩種、同期號才動作，只改 `lotteryDetail.previousPeriod`（不換整個 lotteryDetail、不跑 `updateLotteryPeriodStatus` / `mapGameTypeChoose`、不動 `lotteryDetailSeq`）；previousPeriod 的 drawTime 比手上舊就不換；KENO 順便重抓 `getLotteryStatistic`。
+  - `useGamePeriodWs.ts` `onDetail`：同一期的 detail 改成呼叫 `applyLotteryPreviousPeriod`（原本直接丟掉）；換期途中收到同一期就先暫存，換完再套用。
+  - `lottery.js` `applyLotteryPeriodToCategories`：同一期更新時，previousPeriod 不會被晚到的回應蓋回比較舊的那期（首頁卡片 / 手機選單）。
+- 影響範圍：WS 換期的 Turbo 彩種（PH 2D/3D/4D/6D TU 1M/3M/5M、TU_1M/3M_KENO）的遊戲頁 header「最新開獎」、KENO 橫幅與統計、首頁卡片、手機彩種選單。非 Turbo（不走 WS）不受影響；換期流程（期號、倒數、可下注狀態）不應改變。
+- 測試結果：
+  - 環境：localhost:5555（dev.ph.tc），Playwright；PC 1440、mobile 393×852；`vite build --mode dev.ph.tc` 成功
+  - 改前擷取 WS frame（PH_4D_TU_1M）：PENDING_RESULT 1229229 → detail 1229230 的 previousPeriod = 1229228（再上一期）；PENDING_SETTLE 後再要一次 1229230 → previousPeriod = 1229229（PENDING_SETTLE、fullNumber 2683），兩期都一樣
+  - 遊戲頁 PH 4D Turbo 1 Min（PC）連跑 2 期不重新整理：PENDING_SETTLE 推播後 0.4 秒、0.3 秒 header 就換成剛開的那期（983 9584、984 6731）；改前約 60 秒；期號正常換到 1229236
+  - 換期後馬上選號（4 個位置都選 1）：PENDING_SETTLE 只比 PENDING_RESULT 晚 0.7 秒（換期途中收到）→ 1.5 秒後選號仍是 selected、注數 1、可贏 7000，header 換成 986 0952
+  - KENO Turbo 1m：PENDING_SETTLE 後 0.2 秒重抓 statistic；store previousPeriod = 剛開的 1239857，橫幅顯示 20261217-987
+  - 首頁卡片 PH 4D TU 1M：PENDING_SETTLE 後 0.5 秒換成剛開的號碼（連 2 期：988/3295、989/3954）；加上卡片防倒退後再測 1 期：0.4 秒換成 996/5686，卡片畫面顯示 5 6 8 6，倒數正常
+  - 手機 393 PH 2D Turbo 3 Min：封盤後 1.3 秒 header 顯示 20261217-331 06 11
+  - 回歸：換期（期號、URL lotteryPeriodId、倒數）正常
+  - console：測試期間 0 errors（之前首頁有 `insertBefore` 錯誤，是 HMR 熱更新後的舊頁面，重新載入後沒有再出現）
+  - code review：subagent review，無 high / medium；low #1（卡片可能被蓋回舊結果）已修；low #2 確認 previousPeriod 有 drawTime，防倒退有效
+- 截圖：feature-IB-lotto-new/ib614-game-4d.jpg、ib614-keno.jpg、ib614-mobile-ph2d-3m.jpg
+- 未修／待確認：
+  - 低：遊戲頁正在用 HTTP 載入（isLoading）時收到的刷新會被丟掉，那一期仍落後到下次換期（時間窗很小）。
+  - 低：KENO 換期時封號 / 統計第一次抓失敗、背景重試又比刷新晚回來時，統計會是舊的。
+  - 低（原本就有，現在更常觸發）：卡片每次被同期資料取代會重設倒數；卡在等推播的卡片，退回打 API 的時間可能再延後約 10 秒。
+  - 負載：每個分頁、首頁列表上的每個 Turbo 彩種，每期多送 1 次 WS request；KENO 遊戲頁每期多打 1 次 statistic API。
+  - 未驗證：正式環境；3D / 6D / 5M 彩種（邏輯相同）。
+
+## 22944b0 feat: [IB-620] redesign PH Keno Combinations bet page (plan B)
+- 日期：2026-12-24
+- 改了什麼：
+  - Keno Combinations 注區改版（方案 B）：每組加副標（keno-hint-*）、上一期中的選項顯示「Latest」小標、選項右上角顯示已下金額。
+  - 五行改成卡片＋元素圖示（沿用現有 webp），新結果進來播脈衝、呼吸光暈跑 3 次就停；同一元素連開也會重播（改用上期期號 kenoLatestDrawKey 判斷）。
+  - 新增五行總和刻度軸（keno/element-axis.vue）：每次新結果落點都從 left 0 滑到總和位置。
+  - 封盤（betEndTime）後到新結果進來前，藏起上一期的 Latest 小標、呼吸光暈、刻度軸落點（ph/index.vue kenoHiddenDrawKey）。
+  - 桌機一條式下注列抽成 keno/bet-bar.vue：籌碼 teleport 進列裡、「Set all bets to」−／＋ 步進（10 × 幣別倍數，最小 1）、Bets／Total Bet／Will Win、Clear、Confirm；bet-summary.vue 只留 kenoCompact 分支與確認彈窗。
+  - 1024／768 中間尺寸用 container query：注區 ≤939px 五行改直式卡片、≤709px Parlay 2×2；下注列可換成兩行。手機版（≤768）不變。
+  - 換期時除了清購物車，也送 clear-all 清注區自己的選取（修改版前就有的 bug：按鈕還亮著但購物車已空）。
+  - H5 開獎結果列：第一行期號＋箭頭，20 顆球排成整寬 2×10，標籤置中（原本窄機球會重疊）。
+  - 注區按鈕加 isolation: isolate，Latest／金額小標不再蓋過固定 header。
+  - 手動 :key 加 anim-／latest- 前綴，修 Duplicate keys 警告。
+  - i18n：en／th／lo／my 新增 9 個畫面上看得到的 key（keno-hint-* ×6、keno-latest、keno-chip-per-tap、keno-set-all-bets-to）；−／＋ 按鈕的 aria-label 改成語言中立的 `−10`／`+10`，不進 i18n。
+  - bet-place.vue 多傳 kenoLatestSum、kenoLatestDrawKey。
+- 影響範圍：PH 模式遊戲頁的 KENO（Keno Combinations 桌機／中間尺寸／手機、Keno Pick 沿用舊 bet-summary）；KENO 開獎結果列 H5 版。ph/index.vue 換期 clear-all 會作用在所有 PH 玩法（同 id 換期才送，切分頁不受影響）。非 PH 模式不應改變。
+- 測試結果：
+  - 環境：localhost:5555（本 worktree）、PH 模式、Playwright；PC 1440、1024、900、800、769、768、手機 390；語系 lo／th／my；staging 的 TU_1M_KENO、TU_3M_KENO。
+  - PC 1440／手機 390：Keno Combinations 改版畫面、Latest 小標、五行卡片、刻度軸都正常顯示（取自 IB-620 記憶紀錄）。
+  - 換期：點選後換新期，按鈕恢復未選取、金額小標消失，購物車同時清空（PC 實測，手機沒測）。
+  - 封盤藏 Latest：封盤後 Latest／呼吸／落點消失；Turbo 1M 新期開始後結果約晚 1.5 秒才到，這段仍維持藏著，結果進來才出現並播脈衝。
+  - 呼吸光暈：跑 3 次後停止（約 10 秒時 box-shadow 為 none）；Keno 下注頁沒有其他 infinite 動畫（送單 loading 轉圈是原本就有的）。
+  - 刻度軸：載入頁面落點 0 → 28.7% 滑入；封盤原地淡出後跳回 0；新結果 0 → 90.3% 約 0.45 秒滑完。
+  - 下注列（PC 1440）：籌碼 teleport 進列、高 40px；選 2 注 → 2／20／103.30；＋ → 10 且各注同步；− → 1；輸入 35 → 70；Confirm 開確認彈窗；Clear 清空後 Confirm 變 disabled；切到 Keno Pick 顯示舊 summary，切回下注列與籌碼恢復；畫面跟抽元件前一致。
+  - 中間尺寸：1440 不變（列高 77px）；1024 五行直式卡片 144×141、Parlay 單行、下注列兩行；900／800／769 五行直式、Parlay 2×2、下注列兩行；768／390 手機版不變；各寬度無重疊、無水平溢出；900 選取狀態小標在卡片內。
+  - z-index：elementFromPoint 確認 header 蓋住 4 種小標。
+  - Duplicate keys：改前未重現；改後 0 筆警告。
+  - 翻譯：th／lo／my 在 1440、1024 下注列與副標都正常、無溢出；緬文 Latest 小標寬 64px、在卡片內；下注列 1440 高 77px、1024 兩行 139px。
+  - build：vite build（mode ib620check）通過。
+  - 回歸：Keno Pick 的 bet-summary 外觀不變；手機 ≤768 版面不變。
+  - console：無新錯誤（Duplicate keys 警告已消除）。
+  - code review：未做。
+- 截圖：mr/feature-IB-lotto-new/ib620-pc-selected.png、ib620-bet-bar.png、ib620-bet-bar-popup.png、ib620-m-full.png、ib620-m-banner.png、ib620-w1024-after.png、ib620-w769-after.png、ib620-w900-selected.png、ib620-zindex-after.png、ib620-my-1440.png
+- 未修／待確認：
+  - 中：API 模式下 previousPeriod 整期落後一期（後端換期給的是再上一期），封盤記下的期號換期後不變，Latest 整期不顯示；WS 重連剛好漏掉 PENDING_SETTLE 時同樣整期不顯示。見 docs/lottery-data-update-flow.md 6.1、6.2（未實測）。
+  - 中：SLOVAKIA_KENO 在 staging previousPeriod 卡在 20261224-118，Latest 一直不出現（後端資料），是否加 fallback 待決定。
+  - 低：直式五行卡高 141px（設計稿最小 108），因為圖示框 42px；是否縮小待決定。
+  - 待確認：五行刻度軸是否在 PM 範圍內；th／lo／my 翻譯是我翻的，未經母語者校對。
+  - 未驗證：FanTan 下注列（只靠程式分流）；手機換期清選取。
+
+## 134b4f9 feat: [IB-620] switch non-Turbo KENO periods over WS
+- 日期：2026-12-24
+- 改了什麼：
+  - WS_PERIOD_LOTTERY_CODES 加入 GREECE_KENO、TAIWAN_KENO、SLOVAKIA_KENO、BEIJING_KENO、NEW_ZEALAND_KENO（共 19 支）。
+  - docs/ws-connection-flow.md：走 WS 的彩種改成 19 支（14 Turbo＋5 非 Turbo KENO）。
+  - 新增 docs/lottery-data-update-flow.md：遊戲頁 API／WS／visibilitychange 更新流程與問題清單（只有文件，沒改 code）。
+- 影響範圍：這 5 支 KENO 的遊戲頁換期、首頁／選單卡片改走 WS（WS 不可用時退回 API）。其他彩種不變。
+- 測試結果：
+  - 環境：localhost:5555、PH 模式、Playwright、staging。
+  - 首頁：訂閱 7 支 KENO 的 topic，user queue 只訂一次。
+  - SLOVAKIA_KENO 遊戲頁：收到 PENDING_RESULT → 送 /app/lotteryDetail → 0.2 秒內換期，沒有打 getLotteryDetailByPeriod（listHotNumber／getLotteryStatistic 仍打 API）。
+  - 先前實測：TAIWAN、GREECE 有推 PENDING_RESULT／PENDING_SETTLE／COMPLETED；/app/lotteryDetail 對 GREECE、SLOVAKIA、BEIJING 回得出資料。
+  - 未驗證：BEIJING、NEW_ZEALAND 的推播（一天開一次，沒等到）。
+  - console：無新錯誤。
+  - code review：未做。
+- 截圖：無
+- 未修／待確認：
+  - 中：SLOVAKIA_KENO previousPeriod 卡在 20261224-118，也沒推 PENDING_SETTLE（後端資料）。
+  - 中：docs/lottery-data-update-flow.md 6.1–6.3 的問題未修，待決定先修哪一個。（12/28 更新：6.1 已在 9fd288f 修；6.2 決定不做；6.3 API 模式可能卡在過期的一期仍未修）
+  - 待決定：KENO 統計改本地計算或維持 API、listHotNumber、topic 的 issueNumber 只有日期。
+  - 中（12/28 分析發現，未修）：BEIJING_KENO、NEW_ZEALAND_KENO 是非高頻彩（沒有 nextLotteryPeriodId），加進 WS 名單後遊戲頁封盤走 WS 分支，只在本地改成不能下注，不再跳「本期已封盤」提示（API 模式原本會跳）
+  - 待確認（12/28 分析）：BEIJING／NEW_ZEALAND KENO 的 PENDING_RESULT 推播是否帶 nextLotteryPeriodId 未驗證；沒帶的話 onPeriodInfo 直接略過，遊戲頁和卡片封盤後都不會自己換期。卡片／選單封盤時仍打 API 重抓分類（未改走 WS）
+
+## 9fd288f feat: [IB-620] keep KENO result rolling until latest draw is pulled over WS
+- 日期：2026-12-28
+- 改了什麼：
+  - store `lotteryDetail.isLatestResultPending`（最新開獎還在拉）：WS 模式開獎倒數歸零時設（`markLatestResultPending`，開獎時間已過才設）；PENDING_RESULT 換期時帶進新的一期；PENDING_SETTLE 後或重新連上後透過 WS 拉回的 detail 套用時移除（不管 previousPeriod 新舊）
+  - `lotteryPeriodWs.ts`：WS 要 detail 時依期號記錄原因（next / settle / reconnect，FIFO），回應時以 meta 傳給 listener
+  - `useGamePeriodWs.ts`：重新連上時 flag 還在就再要一次目前這期（只送一次，不輪詢）；`takePendingRefresh()` 修 TS 型別推斷誤判
+  - KENO header 開獎列：等開獎倒數中或 flag 在時滾球；PH KENO Latest：封盤到換期之間或 flag 在時隱藏（原本期號比對拿掉）
+  - `docs/lottery-data-update-flow.md` 新增 4.1，6.1 標已修、6.2 記錄「不輪詢」決定
+- 影響範圍：WS 模式的 KENO 遊戲頁（header 開獎列、PH Keno Latest）；API 模式只有 PH Keno Latest 換期後會顯示手上的上一期結果（可能是舊的）；PH 2D～6D、首頁卡片不使用 flag
+- 測試結果：
+  - 環境：localhost:5555，PC 1440，PH mode，TU_1M_KENO / SLOVAKIA_KENO
+  - TU_1M_KENO 正常換期：55.04 封盤 Latest 隱藏 → 55.74 開始滾球 → 00.24 開獎時間到設 flag、繼續滾 → 04.64 換期 1363368（flag 仍在、繼續滾）→ 05.45 PENDING_SETTLE 拉回，flag 移除、停止滾球、Latest 出現並播脈衝；中間沒有閃出舊號碼
+  - 換期後馬上切背景（visibilityState=hidden）6 秒漏掉 PENDING_SETTLE：期間 flag 在、持續滾球；回前景 0.3 秒後重新拉回，flag 移除，最新開獎變成 -972
+  - SLOVAKIA_KENO（後端沒推 PENDING_SETTLE）：換期後 60 多秒持續滾球，期號停在 -118（符合決定：不設上限）
+  - 回歸：首頁卡片 TU_1M_KENO 換期 1363370 → 1363371 正常
+  - console：無新錯誤
+  - build：vite build 通過（含 takePendingRefresh 修改後）
+  - code review：subagent review（只讀 code，未執行），無 high / medium
+  - 未測：真的斷網重連、手機版、API 模式
+- 截圖：無
+- 未修／待確認：
+  - 低（接近中）：`onLotteryDetailMessage` 收到不完整資料時直接 return，沒有取出排隊的原因；若 next 的回應失敗或遺失，接著 settle 的回應會被當成 next，換期時帶上 flag 且不會再被清，header 滾球、Latest 隱藏一整期（到下一期 settle 或重連才恢復）。另外「靠 TTL 清掉」的註解不成立
+  - 低：換期期間 `pendingRefresh` 的 data 會被後到的較舊資料蓋掉，可能 flag 已移除卻顯示舊號碼（原本就有的寫法）
+  - 低（符合規格）：重連時期數過期跳到最新一期不帶 flag，若落在 PENDING_RESULT 和 PENDING_SETTLE 之間，會先顯示舊號碼約 1 秒
+  - nit：`onPeriodInfo` 的 `nextLotteryPeriodId` 沒有轉 `Number()`；doc 第 4 節表格未改到的列行號過時
+  - th / lo / my 翻譯未經母語者確認

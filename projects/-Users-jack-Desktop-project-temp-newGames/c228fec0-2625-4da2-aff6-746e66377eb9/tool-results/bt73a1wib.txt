@@ -1,0 +1,1310 @@
+<template>
+    <div class="bet-summary__wrapper" :class="{ 'bet-summary__wrapper--keno': kenoCompact }">
+        <!-- IB-280：Single 的不合法提示（PC 版）。放在摘要上方，不影響輸入區的寬度 -->
+        <div v-if="hasInvalidEntries" class="bet-summary__invalid">
+            <p>{{ $t('single-bet-invalid-entries', [invalidCount]) }}</p>
+            <p v-if="invalidEntriesPreview" class="bet-summary__invalid-entries">{{ invalidEntriesPreview }}</p>
+        </div>
+        <!-- IB-620：Keno Combinations（桌機）的一條式下注列，內容在 keno/bet-bar.vue -->
+        <KenoBetBar
+            v-if="kenoCompact"
+            ref="kenoBarRef"
+            :stake="stakeValue"
+            :total-bets="totalBets"
+            :total-bet-amount="totalBetAmount"
+            :potential-win="potentialWin"
+            :can-confirm="canConfirm"
+            :is-resetting="isResettingSelection"
+            @update:stake="emits('update:stake', capStake($event))"
+            @reset="resetSelectedNumbers"
+            @confirm="openConfirmPopup"
+        />
+        <template v-else>
+        <div class="bet-summary__header">
+            <!-- <img src="/static/icons/timer.webp"> -->
+            <BaseIcon
+                name="refresh"
+                size="20"
+                class="account-balance__refresh cursor-pointer"
+                color="black"
+                :class="{ 'rotate-icon': isResettingSelection }"
+                @click="resetSelectedNumbers"
+            />
+            <div class="bet-summary__card">
+                <div class="bet-summary__section">
+                    <p class="bet-summary__title">{{$t('bets/s')}}</p>
+                    <p class="bet-summary__section-value">{{ totalBets }}</p>
+                </div>
+                 <div class="bet-summary__section">
+                    <p class="bet-summary__title">{{$t('total-bet')}}</p>
+                    <p class="bet-summary__section-value">{{ totalBetAmount }}</p>
+                </div>
+                <div class="bet-summary__section">
+                    <p class="bet-summary__title">{{$t('win-win')}}</p>
+                    <p class="bet-summary__section-value">{{ potentialWin }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bet-summary__footer">
+            <div v-if="showLuckyNumber" class="numpad-lucky-btn app-bg-react bet-summary-lucky-btn" @click="generateLuckyNumber">
+                <img
+                    class="numpad-lucky-btn__dice w-[30px] mr-1"
+                    :class="[diceRollClass, { 'is-shaking': isDiceShaking }]"
+                    src="/static/icons/dice.webp"
+                >
+                <span>{{ $t('lucky-number') }}</span>
+            </div>
+            <template v-if="showStake">
+                <div>{{ $t('stake') }}</div>
+                <input
+                    :value="stakeModel"
+                    class="bet-summary__input"
+                    type="number"
+                    min="1"
+                    inputmode="numeric"
+                    @input="updateStakeByInput"
+                >
+            </template>
+            <div
+                class="btn-submit-price bet-summary__confirm"
+                :class="{ 'bet-summary__confirm--disabled': !canConfirm }"
+                @click="openConfirmPopup"
+            >
+                {{ $t('confirm') }}
+            </div>
+        </div>
+        </template>
+
+        <BasePopup v-model="isConfirmPopupOpen" bodyClass="bet-summary-popup" @close="closeDetailsPopup">
+            <template #header>
+                <div class="bet-summary-popup__header-title">{{ $t('notice') }}</div>
+            </template>
+
+            <div class="bet-summary-popup__notice">
+                <div class="bet-summary-popup__notice-icon">
+                    !
+                </div>
+                <p class="bet-summary-popup__headline">{{ $t('please-confirm-betting-details') }}</p>
+                <!-- <p class="bet-summary-popup__bonus">
+                    Max Bonus per Bet (Include Principle) : 50000<br>
+                    Max Bonus Per Draw (Include Principle) : 100000
+                </p>
+                <p class="bet-summary-popup__copy">
+                    Bonus exceeds the maximum bonus limit per bet (per draw). System will automatically deduct the
+                    bonus if it exceeds the maximum limit
+                </p> -->
+            </div>
+
+            <div class="bet-summary-popup__summary-card">
+                <div
+                    v-for="group in summaryGroups"
+                    :key="group.key"
+                    class="bet-summary-popup__group"
+                    :class="{ 'bet-summary-popup__group--unchecked': !isSummaryGroupSelected(group.key) }"
+                >
+                    <div class="bet-summary-popup__group-title">
+                        <label class="bet-summary-popup__check-label">
+                            <input
+                                class="bet-summary-popup__check-input"
+                                type="checkbox"
+                                :checked="isSummaryGroupSelected(group.key)"
+                                @change="toggleSummaryGroup(group.key)"
+                            >
+                            <span class="bet-summary-popup__check">✓</span>
+                            <span>{{ group.label }}</span>
+                        </label>
+                    </div>
+                    <button
+                        v-if="showDetailsButton"
+                        type="button"
+                        class="bet-summary-popup__details btn-secondary"
+                        @click="isDetailsPopupOpen = true"
+                    >
+                        {{ $t('details') }}
+                    </button>
+                    <div v-else class="bet-summary-popup__number-count">
+                        <span class="bet-summary-popup__number-count-value">{{ group.rows.length }}</span>
+                    </div>
+                </div>
+
+                <div class="bet-summary-popup__total">
+                    <span>{{ $t('total') }}</span>
+                    <span class="bet-summary-popup__total-value">{{ selectedTotalBets }}</span>
+                </div>
+            </div>
+
+            <template #footer>
+                <div class="bet-summary-popup__footer">
+                    <button
+                        type="button"
+                        class="btn-cancel-price btn-secondary"
+                        @click="isConfirmPopupOpen = false"
+                    >
+                        {{ $t('cancel') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-submit-price bet-summary-popup__confirm"
+                        :class="{ 'bet-summary__confirm--disabled': !canConfirmSelected }"
+                        :disabled="!canConfirmSelected"
+                        @click="confirmBet"
+                    >
+                        <span>{{ $t('confirm') }}</span>
+                        <span v-if="isSubmitting" class="bet-summary-popup__confirm-spinner"></span>
+                    </button>
+                </div>
+            </template>
+        </BasePopup>
+
+        <BasePopup v-model="isDetailsPopupOpen" bodyClass="bet-summary-popup bet-summary-popup--details">
+            <template #header>
+                <div class="bet-summary-popup__header-title">{{ $t('details') }}</div>
+            </template>
+
+            <div class="bet-summary-details__table">
+                <div class="bet-summary-details__row bet-summary-details__row--head">
+                    <span>{{ $t('bet-details') }}</span>
+                    <span>{{ $t('odds') }}</span>
+                    <span>{{ $t('bet-amount') }}</span>
+                    </div>
+                <div
+                    v-for="combination in selectedCombinations"
+                    :key="getCombinationKey(combination)"
+                    class="bet-summary-details__row"
+                >
+                    <span>{{ getCombinationLabel(combination) }}</span>
+                    <span class="bet-summary-details__odds">{{ getCombinationOddsDisplay(combination) }}</span>
+                    <span>{{ getCombinationAmount(combination) }}</span>
+                </div>
+            </div>
+        </BasePopup>
+    </div>
+</template>
+<script setup>
+import { computed, inject, ref, watch } from "vue";
+import { BasePopup, BaseIcon } from "@/components/base";
+import { useI18n } from "vue-i18n";
+import { formatInvalidEntriesPreview, isAmountDrivenOutsideRow, isAmountLockedRow } from "../composables/betPlace/helpers";
+import { capToMaxBet, clampBetAmount, limitStakeDecimals } from "@/utils/format";
+import { PH_BET_ODDS_KEY } from "../composables/useHotNumber";
+import KenoBetBar from "./keno/bet-bar.vue";
+
+const props = defineProps({
+    selectionData: {
+        type: Object,
+        default: () => ({
+            groups: [],
+            combinations: [],
+        }),
+    },
+    playStyle: {
+        type: Object,
+        default: null,
+    },
+    stake: {
+        type: Number,
+        default: 1,
+    },
+    oddsValue: {
+        type: [Number, String],
+        default: null,
+    },
+    betAmounts: {
+        type: Object,
+        default: () => ({}),
+    },
+    isSubmitting: {
+        type: Boolean,
+        default: false,
+    },
+    // 幸運選號不是每種玩法都有（keno 是在注區上點號碼、Single/BSOE 的版面也吃不到隨機結果），
+    // 由外層 index.vue 的白名單決定要不要露出，這裡只負責藏整塊。
+    showLuckyNumber: {
+        type: Boolean,
+        default: true,
+    },
+    // Single Advance 的金額寫在 note 裡（號碼@金額），stake 用不到，整塊藏起來避免誤會
+    showStake: {
+        type: Boolean,
+        default: true,
+    },
+    // 沒有購物車的玩法（keno）由這裡負責把 stake 同步到每一注，
+    // 等同購物車底部「批次改金額」的角色 —— 包含 maxBet 上限
+    syncStakeToRows: {
+        type: Boolean,
+        default: false,
+    },
+    // IB-620：Keno Combinations 桌機版的一條式下注列（其他玩法維持原本兩排）
+    kenoCompact: {
+        type: Boolean,
+        default: false,
+    },
+});
+
+const emits = defineEmits([
+    "update:stake",
+    "generate-lucky-number",
+    "reset-selection",
+    "confirm-bet",
+    "amounts-change",
+    "set-row-amount",
+]);
+const { t } = useI18n();
+const DETAILS_PLAY_STYLE_TYPES = ["multiple", "single", "normal"];
+
+const isDiceShaking = ref(false);
+const diceRollClass = ref("is-roll-1");
+const isResettingSelection = ref(false);
+const isConfirmPopupOpen = ref(false);
+const isDetailsPopupOpen = ref(false);
+const stakeValue = computed(() => Math.max(1, Number(props.stake) || 1));
+const stakeModel = computed(() => stakeValue.value);
+// IB-528：stake 不能超過目前玩法的 maxBet；Keno（syncStakeToRows）由下面的 stake watcher 逐注夾，維持原樣
+const capStake = (value) => (
+    props.syncStakeToRows ? value : capToMaxBet(value, props.playStyle?.maxBet)
+);
+const updateStakeByInput = (event) => {
+    const typedStake = Math.max(1, Number(limitStakeDecimals(event.target.value)) || 1);
+    const nextStake = capStake(typedStake);
+    // 被夾過時 :value 綁的值可能沒變（已經是 maxBet），Vue 不會重畫，要手動把輸入框改回來
+    if (nextStake !== typedStake) event.target.value = nextStake;
+    emits("update:stake", nextStake);
+};
+
+// IB-620：ph/index.vue 用 Keno 下注列裡的籌碼位置當 teleport 目標；不是 Keno 下注列時為 null
+const kenoBarRef = ref(null);
+const chipSlotEl = computed(() => kenoBarRef.value?.chipSlotEl ?? null);
+
+const selectedGroups = computed(() => (
+    props.selectionData?.groups?.filter((group) => group.count > 0) || []
+));
+const combinations = computed(() => props.selectionData?.combinations || []);
+const selectedSummaryGroupKeys = ref([]);
+const showDetailsButton = computed(() => DETAILS_PLAY_STYLE_TYPES.includes(props.playStyle?.type));
+const normalizePositionLabel = (label) => {
+    const match = String(label || "").trim().match(/^(\d+(?:st|nd|rd|th))(?:\s+D)?$/i);
+    return match ? match[1] : "";
+};
+const getRowFallbackLabel = (row) => {
+    if (row?.playStyle?.name) {
+        return t(row.playStyle.name);
+    }
+
+    const positionLabel = normalizePositionLabel(row?.playStyleGroup || row?.label);
+    if (positionLabel) return positionLabel;
+
+    return `${t(row?.playStyleGroup || row?.label || "")} ${row?.digitCount || ""}`.trim();
+};
+const getRowLabel = (row) => (
+    typeof row === "string"
+        ? playStyleLabel.value
+        : normalizePositionLabel(row?.displayLabel) || row?.displayLabel || getRowFallbackLabel(row) || playStyleLabel.value
+);
+const summaryGroups = computed(() => {
+    const groups = [];
+
+    combinations.value.forEach((row) => {
+        const label = getRowLabel(row);
+        const existingGroup = groups.find((group) => group.label === label);
+
+        if (existingGroup) {
+            existingGroup.rows.push(row);
+            return;
+        }
+
+        groups.push({
+            key: label,
+            label,
+            rows: [row],
+        });
+    });
+
+    if (groups.length) return groups;
+
+    return selectedGroups.value.map((group) => ({
+        key: group.name || playStyleLabel.value,
+        label: group.name || playStyleLabel.value,
+        rows: group.numbers || [],
+    }));
+});
+const selectedCombinations = computed(() => {
+    const selectedKeySet = new Set(selectedSummaryGroupKeys.value);
+    return summaryGroups.value
+        .filter((group) => selectedKeySet.has(group.key))
+        .flatMap((group) => group.rows);
+});
+const totalBets = computed(() => combinations.value.length);
+const selectedTotalBets = computed(() => selectedCombinations.value.length);
+const totalBetAmount = computed(() => (
+    combinations.value.reduce((total, combination) => total + getCombinationAmount(combination), 0)
+));
+const selectedTotalBetAmount = computed(() => (
+    selectedCombinations.value.reduce((total, combination) => total + getCombinationAmount(combination), 0)
+));
+const potentialWin = computed(() => (
+    combinations.value.reduce((total, combination) => (
+        total + (getCombinationAmount(combination) * getCombinationOddsNumber(combination))
+    ), 0).toFixed(2)
+));
+// IB-280：Single 有不合法的號碼就不能確認（index.vue 送單時也會再擋一次）
+const invalidCount = computed(() => Number(props.selectionData?.invalidCount) || 0);
+const hasInvalidEntries = computed(() => invalidCount.value > 0);
+const invalidEntriesPreview = computed(() => formatInvalidEntriesPreview(props.selectionData?.invalidEntries || []));
+const canConfirm = computed(() => (
+    totalBets.value > 0 && totalBetAmount.value > 0 && !hasInvalidEntries.value && !props.isSubmitting
+));
+const canConfirmSelected = computed(() => (
+    selectedTotalBets.value > 0 && selectedTotalBetAmount.value > 0 && !hasInvalidEntries.value && !props.isSubmitting
+));
+const playStyleLabel = computed(() => {
+    const playStyleName = props.playStyle?.name || "";
+    return playStyleName ? playStyleName.replace(/-/g, " ").toUpperCase() : "EXACT";
+});
+const getCombinationKey = (combination) => (
+    typeof combination === "object" && combination !== null
+        ? combination.key || `${combination.label || "bet"}-${combination.number || combination.combination}`
+        : combination
+);
+const getCombinationAmount = (combination) => {
+    // 注區驅動的玩法（FanTan / KENO Combinations）以注區上的金額為準，
+    // 這樣 stake 送出去被 maxBet 夾過之後，顯示的才是真正會下的金額
+    if (isAmountDrivenOutsideRow(combination) || isAmountLockedRow(combination)) {
+        return Math.max(0, Number(combination.amount) || 0);
+    }
+
+    const inlineAmount = typeof combination === "object" && combination !== null ? combination.amount : null;
+    const amount = Number(props.betAmounts[getCombinationKey(combination)] ?? inlineAmount ?? stakeModel.value);
+    // IB-528：跟 index.vue 送單的 getCombinationAmount 一樣夾到 maxBet，摘要顯示的才是實際會送的金額
+    // 有自己的 playStyle 就只看它（它沒有 maxBet = 不限），沒有才退回目前玩法，跟送單的 getCombinationPlayStyle 一致
+    const rowPlayStyle = typeof combination === "object" && combination !== null ? combination.playStyle : null;
+    const maxBet = rowPlayStyle ? rowPlayStyle.maxBet : props.playStyle?.maxBet;
+    return capToMaxBet(Number.isFinite(amount) && amount > 0 ? amount : stakeModel.value, maxBet);
+};
+const getCombinationLabel = (combination) => {
+    if (typeof combination !== "object" || combination === null) {
+        return combination;
+    }
+
+    const number = combination.number || combination.combination || "";
+    return combination.label ? `${combination.label} ${number}` : number;
+};
+// index.vue provide：跟送單 uiBetOdd 同一份計算（含 Half payout 減半）
+const phBetOdds = inject(PH_BET_ODDS_KEY, null);
+const getCombinationOdds = (combination) => (
+    phBetOdds
+        ? phBetOdds.getOdds(combination)
+        : typeof combination === "object" && combination !== null
+        ? combination.playStyle?.payoutRate
+            ?? combination.playStyle?.betOdd
+            ?? props.oddsValue
+            ?? props.playStyle?.payoutRate
+            ?? props.playStyle?.betOdd
+        : props.oddsValue ?? props.playStyle?.payoutRate ?? props.playStyle?.betOdd
+);
+const getCombinationOddsNumber = (combination) => {
+    const value = Number(getCombinationOdds(combination));
+    return Number.isFinite(value) ? value : 0;
+};
+const getCombinationOddsDisplay = (combination) => {
+    const value = getCombinationOdds(combination);
+    return value === null || value === undefined || value === "" ? "-" : value;
+};
+
+const generateLuckyNumber = () => {
+    diceRollClass.value = `is-roll-${Math.floor(Math.random() * 3) + 1}`;
+    isDiceShaking.value = true;
+    emits("generate-lucky-number");
+
+    window.setTimeout(() => {
+        isDiceShaking.value = false;
+    }, 240);
+};
+
+const resetSelectedNumbers = () => {
+    isResettingSelection.value = true;
+    emits("reset-selection");
+
+    window.setTimeout(() => {
+        isResettingSelection.value = false;
+    }, 350);
+};
+
+const openConfirmPopup = () => {
+    if (!canConfirm.value) return;
+    selectedSummaryGroupKeys.value = summaryGroups.value.map((group) => group.key);
+    isConfirmPopupOpen.value = true;
+};
+
+const closeDetailsPopup = () => {
+    isDetailsPopupOpen.value = false;
+};
+
+const confirmBet = () => {
+    if (!canConfirmSelected.value) return;
+    emits("confirm-bet", {
+        combinations: selectedCombinations.value,
+    });
+};
+
+const closeConfirmPopup = () => {
+    isDetailsPopupOpen.value = false;
+    isConfirmPopupOpen.value = false;
+};
+
+defineExpose({
+    openConfirmPopup,
+    closeConfirmPopup,
+    chipSlotEl,
+});
+
+const isSummaryGroupSelected = (key) => selectedSummaryGroupKeys.value.includes(key);
+const toggleSummaryGroup = (key) => {
+    selectedSummaryGroupKeys.value = isSummaryGroupSelected(key)
+        ? selectedSummaryGroupKeys.value.filter((item) => item !== key)
+        : [...selectedSummaryGroupKeys.value, key];
+};
+
+/**
+ * 沒有購物車時，stake 就是購物車底部那個「批次改金額」：
+ * 注區驅動的注（FanTan / KENO Combinations）走 set-row-amount 事件回 useBetPlace，
+ * 由 kenoLimitAmountSet / fantanLimitAmountSet 依 maxBet 夾好再寫回來；
+ * 其餘的注直接把金額快照丟出去，行為與購物車的 amounts-change 一致。
+ * 不用 immediate：掛載時就送會把注區上已經按好的籌碼金額蓋掉。
+ */
+watch(stakeValue, (value) => {
+    if (!props.syncStakeToRows) return;
+
+    const outsideRows = combinations.value.filter(isAmountDrivenOutsideRow);
+    if (outsideRows.length) {
+        emits("set-row-amount", {
+            key: outsideRows.map((row) => row.sourceKey),
+            playStyleKey: outsideRows[0].playStyleKey,
+            amount: value,
+        });
+    }
+
+    emits("amounts-change", Object.fromEntries(
+        combinations.value
+            .filter((row) => !isAmountDrivenOutsideRow(row))
+            .map((row) => [getCombinationKey(row), clampBetAmount(value, row?.playStyle?.maxBet)])
+    ));
+});
+
+watch(
+    summaryGroups,
+    (groups) => {
+        const availableKeys = groups.map((group) => group.key);
+        selectedSummaryGroupKeys.value = selectedSummaryGroupKeys.value
+            .filter((key) => availableKeys.includes(key));
+
+        if (!selectedSummaryGroupKeys.value.length) {
+            selectedSummaryGroupKeys.value = availableKeys;
+        }
+    },
+    { immediate: true }
+);
+</script>
+<style>
+.bet-summary__wrapper{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: 30px;
+}
+.bet-summary__invalid{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    color: #e5484d;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+}
+.bet-summary__invalid p{
+    margin: 0;
+}
+.bet-summary__invalid-entries{
+    font-weight: 400;
+    word-break: break-all;
+}
+.bet-summary__card{
+    border-radius: 40px;
+    background: var(--Neutral-Neutral_04, #E1E7EC);display: flex;
+    height: 52px;
+    padding: 8px 12px;
+    align-items: center;
+    gap: 16px;
+    flex: 1 0 0;
+}
+.bet-summary__header{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.bet-summary__footer{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.bet-summary-lucky-btn{
+    height: 43px;
+    padding: 18px 20px;
+    margin-bottom: 0;
+}
+.bet-summary__input{
+    border-radius: 40px;
+    border: 1px solid var(--Neutral-Neutral_03, #C5CCD2);
+    background: var(--Neutral-Neutral_07, #FFF);
+    display: flex;
+    height: 40px;
+    padding: 0 12px;
+    justify-content: space-between;
+    align-items: center;
+    flex: 1 0 0;
+    text-align: center;
+}
+.bet-summary__confirm{
+    padding-left: 20px;
+    padding-right: 20px;
+}
+.bet-summary__confirm--disabled{
+    opacity: .45;
+    pointer-events: none;
+}
+.bet-summary__section-value{
+    text-align: center;
+}
+.bet-summary__section{
+    width: 160px;
+}
+.bet-summary__title{
+    text-align: center;
+}
+.bet-summary-popup__header-title{
+    color: var(--Neutral-Neutral_01, #3d3d3d);
+    font-size: 20px;
+    font-weight: 700;
+}
+.bet-summary-popup__notice{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 8px 8px;
+    text-align: center;
+}
+.bet-summary-popup__notice-icon{
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    font-weight: 700;
+    color: #fff;
+    background: #ffb700;
+    box-shadow: 0 0 0 8px rgba(255, 183, 0, .18);
+}
+.bet-summary-popup__headline{
+    color: #3d3d3d;
+    font-size: 16px;
+    font-weight: 700;
+}
+.bet-summary-popup__bonus{
+    color: #ff044f;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.bet-summary-popup__copy{
+    max-width: 340px;
+    color: #3d3d3d;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.bet-summary-popup__summary-card{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f3f8fc;
+}
+.bet-summary-popup__group{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.bet-summary-popup__group--unchecked{
+    opacity: .45;
+}
+.bet-summary-popup__group-title{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #3d3d3d;
+    font-size: 16px;
+    font-weight: 700;
+}
+.bet-summary-popup__check-label{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.bet-summary-popup__check-input{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.bet-summary-popup__check{
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0099ff;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    border: 1px solid #0099ff;
+}
+.bet-summary-popup__check-input:not(:checked) + .bet-summary-popup__check{
+    background: #fff;
+    color: transparent;
+}
+.bet-summary-popup__group-body{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #3d3d3d;
+    font-weight: 700;
+}
+.bet-summary-popup__group-numbers{
+    color: #818991;
+    font-size: 16px;
+}
+.bet-summary-popup__group-count{
+    font-size: 24px;
+    line-height: 1;
+}
+.bet-summary-popup__details{
+    align-self: flex-end;
+    min-width: 84px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+}
+.bet-summary-popup__number-count{
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: #818991;
+    font-size: 12px;
+    font-weight: 700;
+}
+.bet-summary-popup__number-count-value{
+    color: #0099ff;
+    font-size: 18px;
+    line-height: 1;
+}
+.bet-summary-popup__total{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid #c5ccd2;
+    color: #3d3d3d;
+    font-size: 16px;
+    font-weight: 700;
+}
+.bet-summary-popup__total-value{
+    color: #0099ff;
+    font-size: 32px;
+    line-height: 1;
+}
+.bet-summary-popup__footer{
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+.bet-summary-popup__confirm{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.bet-summary-popup__confirm-spinner{
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(61, 61, 61, .25);
+    border-top-color: #3d3d3d;
+    border-radius: 50%;
+    animation: bet-summary-confirm-spin .8s linear infinite;
+}
+@keyframes bet-summary-confirm-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.bet-summary-details__table{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.bet-summary-details__row{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    min-height: 40px;
+    padding: 0 24px;
+    border-radius: 8px;
+    background: #f7f9fa;
+    color: #3d3d3d;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+}
+.bet-summary-details__row--head{
+    background: #e1e7ec;
+    color: #818991;
+}
+.bet-summary-details__odds{
+    color: #ecc652;
+}
+/* IB-620：Keno Combinations 桌機改用 keno/bet-bar.vue 一條式下注列 */
+.bet-summary__wrapper--keno{
+    align-items: stretch;
+    margin-top: 14px;
+}
+@media (max-width: 768px) {
+    .bet-summary__header,
+    .bet-summary__footer{
+        width: 100%;
+    }
+
+    .bet-summary__card,
+    .bet-summary__footer{
+        flex-wrap: wrap;
+    }
+    .bet-summary__section{
+        width: calc(33.33% - 11px);
+    }
+    .bet-summary__input{
+        min-width: 0;
+    }
+    .bet-summary-popup__copy{
+        max-width: none;
+    }
+    .bet-summary-details__row{
+        padding: 0 12px;
+        font-size: 13px;
+    }
+    .bet-summary__wrapper{
+        display: none;
+    }
+}
+</style>
+====FANTAN
+<template>
+    <div class="flex flex-col items-center">
+        <div class="fantan-amount">
+            <svg class="fantan-amount__icon" aria-hidden="true">
+                <use xlink:href="#icon-chip" />
+            </svg>
+            <input
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                class="fantan-amount__input"
+                :size="Math.max(1, displayValue.length)"
+                :value="displayValue"
+                @click.stop
+                @focus="handleFocus"
+                @input="handleInput"
+                @blur="handleBlur"
+                @keydown.enter.stop="handleEnter"
+            >
+        </div>
+    </div>
+</template>
+
+<script setup>
+import { computed, ref } from "vue";
+
+const props = defineProps({
+    amount: {
+        type: Number,
+        default: 0,
+    },
+});
+const emit = defineEmits(["change"]);
+
+// 編輯中顯示純數字（避免千分位逗號讓游標跳位），失焦後才格式化：大於 1000 用整數 "k" 呈現，否則顯示千分位。
+const isFocused = ref(false);
+const rawDigits = ref("");
+const formattedAmount = computed(() => {
+    const value = Number(props.amount || 0);
+    // if (value > 1000) {
+    //     return `${Math.floor(value / 1000)}k`;
+    // }
+    return value.toLocaleString("en-US");
+});
+const displayValue = computed(() => (isFocused.value ? rawDigits.value : formattedAmount.value));
+
+const handleFocus = () => {
+    isFocused.value = true;
+    rawDigits.value = String(props.amount || "");
+};
+const handleInput = (event) => {
+    const digits = event.target.value.replace(/\D/g, "");
+    rawDigits.value = digits;
+    // emit("change", Math.max(0, Number(digits) || 0));
+};
+const handleBlur = () => {
+    isFocused.value = false;
+    emit("change", Math.max(0, Number(rawDigits.value) || 0));
+};
+const handleEnter = (event) => {
+    event.target.blur();
+};
+</script>
+
+<style scoped>
+.fantan-amount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 40px;
+    max-width: 96px;
+    width: fit-content;
+    padding: 2px 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+    cursor: text;
+}
+.fantan-amount__icon {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    color: #FF7A00;
+}
+.fantan-amount__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    padding: 0;
+    color: #3d3d3d;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+}
+.fantan-amount:focus-within {
+    outline: 2px solid #ecc652;
+}
+</style>
+====CHIPS
+<template>
+    <Teleport :to="injectEl" defer :disabled="!injectEl">
+        <div class="bet-place__fantan-chips" :class="{ 'z-[3]': isEditingChips }">
+            <div class="bet-place__fantan-chip-scrollBox">
+                <div class="bet-place__fantan-chip-row">
+                    <div v-for="chip in chips" :key="chip.id" class="bet-place__fantan-chip-wrapper">
+                        <div
+                            role="button"
+                            tabindex="0"
+                            class="bet-place__fantan-chip"
+                            :class="{
+                                'is-active': chip.id === activeChipId && !isEditingChips,
+                                'is-editing': isEditingChips && editingChipId === chip.id,
+                            }"
+                            :style="{ color: chip.color }"
+                            @click="handleChipClick(chip)"
+                            @keydown.enter="handleChipClick(chip)"
+                        >
+                            <svg class="bet-place__fantan-chip-icon" aria-hidden="true">
+                                <use xlink:href="#icon-chip" />
+                            </svg>
+                            <input
+                                v-if="isEditingChips && editingChipId === chip.id"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="6"
+                                class="bet-place__fantan-chip-amount-input"
+                                :value="editingAmountRaw"
+                                @click.stop
+                                @input="handleAmountInput"
+                                @blur="commitChipAmount"
+                            >
+                            <span v-else class="bet-place__fantan-chip-amount">{{ formatChipAmount(chip.amount) }}</span>
+                        </div>
+                        <button
+                            v-if="chip.removable && isEditingChips"
+                            type="button"
+                            class="bet-place__fantan-chip-remove"
+                            @click="removeCustomChip(chip.id)"
+                        >
+                            &times;
+                        </button>
+                    </div>
+                    <button
+                        v-if="!isEditingChips"
+                        type="button"
+                        class="bet-place__fantan-chip-edit"
+                        @click="isEditingChips = true"
+                    >
+                        <svg class="bet-place__fantan-chip-icon" aria-hidden="true">
+                            <use xlink:href="#icon-chip" />
+                        </svg>
+                        <svg class="w-4 h-4 relative" aria-hidden="true">
+                            <use xlink:href="#icon-edit" />
+                        </svg>
+                    </button>
+                    <template v-else>
+                        <button
+                            v-if="customChips.length < MAX_CUSTOM_CHIPS"
+                            type="button"
+                            class="bet-place__fantan-chip-add"
+                            @click="addRandomChip"
+                        >
+                            +
+                        </button>
+                        <button type="button" class="bet-place__fantan-chip-confirm" @click="finishEditingChips">
+                            {{ t('confirm') }}
+                        </button>
+                    </template>
+                </div>
+            </div>
+            <div v-if="editingChipId" class="bet-place__fantan-chip-popover">
+                <div class="bet-place__fantan-chip-colors">
+                    <button
+                        v-for="color in CHIP_COLOR_PALETTE"
+                        :key="color"
+                        type="button"
+                        class="bet-place__fantan-chip-color"
+                        :class="{ 'is-active': color === editingChipColor }"
+                        :style="{ '--swatch-color': color }"
+                        @click="setChipColor(editingChipId, color)"
+                    >
+                        <svg v-if="color === editingChipColor" class="bet-place__fantan-chip-color-check" aria-hidden="true">
+                            <use xlink:href="#icon-check" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+    <div data-id="mask" v-if="isEditingChips" class="!w-screen h-screen bg-black opacity-55 z-[2] fixed top-0 left-0" @click.self="finishEditingChips" />
+</template>
+
+<script setup>
+import { computed, ref, watch, Teleport } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { portalInject } from '@/views/game/ph/composables/usePortal.js'
+import { formatChipAmount } from "@/utils/format";
+import { useAccountStore } from "@/stores";
+import { getAmountMultiplier } from "@/constants/currency";
+
+const { injectEl } = portalInject()
+const { t } = useI18n();
+
+const emits = defineEmits(["active-amount-change"]);
+
+// 籌碼快捷投注：選好籌碼後點格子，就把該籌碼金額累加進該格位（由父層 addFanTanAmount 處理累加邏輯）。
+const CHIP_COLOR_PALETTE = ["#FF044F", "#FF7A00", "#FFB700", "#3AB0FF", "#36D000", "#3D5AFE", "#8E24AA", "#E91E8C", "#818991"];
+// scaled with the currency's bet package (e.g. IDR x1000 -> 10,000 ... 500,000), same as the bet-slip quick amounts
+const CHIP_AMOUNT_MULTIPLIER = getAmountMultiplier(useAccountStore().user?.currency);
+const PRESET_CHIP_AMOUNTS = [10, 50, 100, 300, 500].map((amount) => amount * CHIP_AMOUNT_MULTIPLIER);
+const presetChips = PRESET_CHIP_AMOUNTS.map((amount, index) => ({
+    id: `preset-${amount}`,
+    amount,
+    color: CHIP_COLOR_PALETTE[index % CHIP_COLOR_PALETTE.length],
+    removable: false,
+}));
+const customChips = ref([]);
+const MAX_CUSTOM_CHIPS = 5;
+const chips = computed(() => [...presetChips, ...customChips.value]);
+const activeChipId = ref(presetChips[0].id);
+const activeChip = computed(() => chips.value.find((chip) => chip.id === activeChipId.value));
+
+// 編輯模式：點鉛筆圖示進入，才會出現「+」新增與刪除徽章（比照 winph7 競品行為）。
+const isEditingChips = ref(false);
+const editingChipId = ref(null);
+const editingChipColor = computed(() => customChips.value.find((chip) => chip.id === editingChipId.value)?.color);
+const editingAmountRaw = ref("");
+let nextCustomChipIndex = 1;
+
+// 點「+」立刻隨機產生一顆籌碼（隨機顏色、預設金額 10），不彈表單。
+const addRandomChip = () => {
+    if (customChips.value.length >= MAX_CUSTOM_CHIPS) return;
+
+    const id = `custom-${nextCustomChipIndex++}`;
+    const color = CHIP_COLOR_PALETTE[Math.floor(Math.random() * CHIP_COLOR_PALETTE.length)];
+    customChips.value = [...customChips.value, { id, amount: 10 * CHIP_AMOUNT_MULTIPLIER, color, removable: true }];
+};
+const finishEditingChips = () => {
+    commitChipAmount();
+    isEditingChips.value = false;
+    editingChipId.value = null;
+};
+// 編輯模式下點籌碼只會打開/關閉該籌碼的編輯欄位，不會切換使用中的籌碼。
+const handleChipClick = (chip) => {
+    if (isEditingChips.value) {
+        if (!chip.removable) return;
+
+        if (editingChipId.value === chip.id) {
+            commitChipAmount();
+            editingChipId.value = null;
+        } else {
+            commitChipAmount();
+            editingChipId.value = chip.id;
+            editingAmountRaw.value = String(chip.amount);
+        }
+        return;
+    }
+
+    activeChipId.value = chip.id;
+};
+// 輸入中只記錄原始字串，不即時寫回籌碼，避免每打一個字都被強制夾回最小值而打斷輸入。
+const handleAmountInput = (event) => {
+    editingAmountRaw.value = event.target.value.replace(/\D/g, "").slice(0, 6);
+};
+// 輸入結束（失焦）才把數字寫回籌碼，此時才補回最小值 1。
+const commitChipAmount = () => {
+    if (!editingChipId.value) return;
+
+    const amount = Math.max(1, Math.floor(Number(editingAmountRaw.value)) || 0);
+    customChips.value = customChips.value.map((chip) => (
+        chip.id === editingChipId.value ? { ...chip, amount } : chip
+    ));
+    editingAmountRaw.value = String(amount);
+};
+const setChipColor = (chipId, color) => {
+    customChips.value = customChips.value.map((chip) => (
+        chip.id === chipId ? { ...chip, color } : chip
+    ));
+};
+const removeCustomChip = (id) => {
+    customChips.value = customChips.value.filter((chip) => chip.id !== id);
+
+    if (activeChipId.value === id) {
+        activeChipId.value = presetChips[0].id;
+    }
+    if (editingChipId.value === id) {
+        editingChipId.value = null;
+    }
+};
+
+// 目前使用中的籌碼金額改變時（切換籌碼、或正在使用中的籌碼被編輯），同步告訴父層下注要用多少錢。
+watch(activeChip, (chip) => {
+    emits("active-amount-change", chip?.amount ?? 0);
+}, { immediate: true });
+</script>
+
+<style scoped>
+.bet-place__fantan-chips {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: auto;
+}
+.bet-place__fantan-chip-scrollBox {
+    overflow-x: auto;
+    background: #f3f8fc;
+    border-radius: 12px;
+    padding: 12px;
+    width: 100%;
+}
+.bet-place__fantan-chip-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: max-content;
+}
+.bet-place__fantan-chip-wrapper {
+    position: relative;
+    flex-shrink: 0;
+}
+.bet-place__fantan-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+.bet-place__fantan-chip-icon {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.bet-place__fantan-chip-amount {
+    position: relative;
+    z-index: 1;
+    color: #3d3d3d;
+    font-size: 14px;
+    font-weight: 800;
+}
+.bet-place__fantan-chip.is-active {
+    outline: 3px solid #ecc652;
+    outline-offset: 2px;
+    border-radius: 50%;
+}
+.bet-place__fantan-chip.is-editing {
+    outline: 3px solid #0099ff;
+    outline-offset: 2px;
+    border-radius: 50%;
+}
+.bet-place__fantan-chip-amount-input {
+    position: relative;
+    z-index: 1;
+    min-width: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #3d3d3d;
+    font-size: 14px;
+    font-weight: 800;
+    text-align: center;
+    outline: none;
+}
+.bet-place__fantan-chip-remove {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ff044f;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+}
+.bet-place__fantan-chip-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: #36d000;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.bet-place__fantan-chip-edit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    border: 0;
+    border-radius: 50%;
+    color: #3d3d3d;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+}
+.bet-place__fantan-chip-popover {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid #0099ff;
+    border-radius: 12px;
+    background: #f3f8fc;
+}
+.bet-place__fantan-chip-colors {
+    display: flex;
+    gap: 8px;
+}
+.bet-place__fantan-chip-color {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: var(--swatch-color);
+    cursor: pointer;
+}
+.bet-place__fantan-chip-color-check {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(50%, -50%);
+    width: 12px;
+    height: 12px;
+    padding: 2px;
+    border-radius: 50%;
+    background: #0099ff;
+    color: #fff;
+}
+.bet-place__fantan-chip-confirm {
+    height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #0099ff;
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .bet-place__fantan-chips {
+        width: 100%;
+    }
+    .bet-place__fantan-chip,
+    .bet-place__fantan-chip-edit {
+        width: 42px;
+        height: 42px;
+        font-size: 12px;
+    }
+}
+</style>

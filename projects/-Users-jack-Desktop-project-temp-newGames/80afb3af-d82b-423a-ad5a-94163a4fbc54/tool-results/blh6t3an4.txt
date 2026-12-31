@@ -1,0 +1,465 @@
+diff --git a/docs/lottery-data-update-flow.md b/docs/lottery-data-update-flow.md
+index b530006..b86b0cb 100644
+--- a/docs/lottery-data-update-flow.md
++++ b/docs/lottery-data-update-flow.md
+@@ -47,11 +47,28 @@
+ |---|---|---|
+ | 封盤 | header emit `countdownEnd`，`isWsPeriodUpdate` 為 true | 只在本地 `updateLotteryPeriodStatus()` 改成不能下注，**不打 API**；IB-620 的計時器同時把 Latest 藏起來（`ph/index.vue:249`） |
+ | 推播 `PENDING_RESULT` | `onPeriodInfo`（`lotteryPeriodWs.ts:93`） | `requestLotteryDetail(next)` 送 `/app/lotteryDetail` → user queue 回來 → `onDetail`（`useGamePeriodWs.ts:30`）→ `applyLotteryDetail`（`lottery.js:1142`）：**先打 `listHotNumber`、`getLotteryStatistic` 兩支 API**，回來才換期、改 query。此時 previousPeriod 是 N-1 |
+-| 推播 `PENDING_SETTLE` | `refreshSettledPeriod`（`lotteryPeriodWs.ts:76`） | 再要一次同一期 → `onDetail` 期號相同 → `applyLotteryPreviousPeriod`（`lottery.js:1188`）：只把 previousPeriod 換成 N，再打一次 `getLotteryStatistic`。IB-620 的 Latest 這時重新出現、五行脈衝 |
+-| 開獎倒數歸零 | header emit `countdownEnd`（帶下一期） | `scheduleDrawFallback`（`game/index.vue:647`）：10 秒後期號沒變、不在背景，就退回 API 的 `switchToNextPeriod` |
++| 推播 `PENDING_SETTLE` | `refreshSettledPeriod`（`lotteryPeriodWs.ts`） | 再要一次同一期（請求原因記成 `settle`）→ `onDetail` 期號相同 → `applyLotteryPreviousPeriod`：只把 previousPeriod 換成 N，再打一次 `getLotteryStatistic`；**不管 previousPeriod 有沒有變都移除「最新開獎還在拉」flag**（見 4.1）。Latest 這時重新出現，期號有變才播五行脈衝 |
++| 開獎倒數歸零 | header emit `countdownEnd`（帶下一期） | 設 flag（`markLatestResultPending`），接著 `scheduleDrawFallback`（`game/index.vue:647`）：10 秒後期號沒變、不在背景，就退回 API 的 `switchToNextPeriod` |
+ 
+ Turbo 實測：`PENDING_RESULT` 到 `PENDING_SETTLE` 約 1.5 秒。
+ 
++### 4.1 「最新開獎還在拉」flag（`lotteryDetail.isLatestResultPending`，2026-12-24 加入）
++
++只有 WS 模式會設，用事件設、用事件清，不比對期號、不輪詢後端。
++
++| 時間點 | 位置 | flag |
++|---|---|---|
++| 開獎倒數歸零（WS 模式） | `game/index.vue` `countdownEndEvent` → `markLatestResultPending`（這期 drawTime 已過才設，避免推播換期比 header 計時器早到時設到新一期） | 設 |
++| `PENDING_RESULT` 換期 | `useGamePeriodWs` `onDetail`（原因 `next`）→ `applyLotteryDetail(data, { latestResultPending: true })` | 帶到新的一期 |
++| `PENDING_SETTLE` 後拉回同一期 | `onDetail`（原因 `settle`）→ `clearLatestResultPending` | 移除（不管資料新舊） |
++| 重新連上 | `onConnected`：期數過期就補抓最新一期（原因 `reconnect`，換期不帶 flag）；沒過期但 flag 還在，就 `requestLotteryDetail(目前這期, 'reconnect')`，回來移除 | 移除 |
++| API 寫入 lotteryDetail（換期、切彩、10 秒退回） | 整包換掉，不帶這個欄位 | 沒有 |
++
++- 請求原因：`lotteryPeriodWs.ts` 依期號把每次 publish 的原因（`next`／`settle`／`reconnect`）排隊，回應照送出順序對回去，跟著資料一起給 listener。對不到就當 `next`。
++- 用到的地方：header KENO 開獎列 `pending = isAwaitingDraw || flag`（已開新局也繼續滾球）；KENO 注區 Latest「封盤到換期」或 flag 在就藏。PH 2D～6D header 號碼、首頁卡片之後再接。
++- 後端一直沒推 `PENDING_SETTLE`（例：SLOVAKIA_KENO）時 flag 留到下一次換期，畫面整期在滾。**刻意不設上限**：非 Turbo 彩種開獎更新本來就可能比較慢，滾著不停也看得出後端資料有問題。
++- 實測（Playwright、TU_1M_KENO、PC 1440）：封盤 55.04 藏 Latest → 55.74 開始滾 → 00.24 drawTime 設 flag、持續滾 → 04.64 換期仍滾 → 05.45 `PENDING_SETTLE` 拉回，停滾、Latest 出現、脈衝。換期後馬上切背景 6 秒（漏掉 `PENDING_SETTLE`，flag 一直在）→ 回前景 0.3 秒後重新拉回、flag 移除、previousPeriod 變新。SLOVAKIA_KENO 換期後 60 秒以上持續滾（沒推 `PENDING_SETTLE`）。首頁卡片換期正常、console 無錯誤。
++
+ ---
+ 
+ ## 5. `visibilitychange` 的監聽者
+@@ -72,8 +89,8 @@ Turbo 實測：`PENDING_RESULT` 到 `PENDING_SETTLE` 約 1.5 秒。
+ |---|---|---|
+ | 下注中離開，回來還在同一期 | 重連，這期沒過開獎時間，`catchUp` 不動作 | ✅ 正常，下一次推播照常換期 |
+ | 離開期間跨過一期以上 | 這期已過開獎時間 → `getLatestLotteryPeriod` → WS 要最新一期 → 換期 | ✅ 直接跳到最新期 |
+-| 離開在「換期之後、`PENDING_SETTLE` 之前」（Turbo 約 1～2 秒），回來還在同一期 | 這期沒過開獎時間，`catchUp` 不動作；漏掉的 `PENDING_SETTLE` 不會補送 | ⚠️ previousPeriod 停在 N-1 整期，見 6.1 |
+-| 前景時 WS 斷線重連（網路不穩），期間剛好錯過 `PENDING_SETTLE` | 同上 | ⚠️ 同上 |
++| 離開在「換期之後、`PENDING_SETTLE` 之前」（Turbo 約 1～2 秒），回來還在同一期 | 這期沒過開獎時間；flag 還在 → 用 WS 再要一次目前這期，回來移除 flag | ✅ 12/24 修正（見 4.1、6.1），實測過 |
++| 前景時 WS 斷線重連（網路不穩），期間剛好錯過 `PENDING_SETTLE` | 同上 | ✅ 同上（邏輯相同，未另外實測斷網） |
+ 
+ ---
+ 
+@@ -81,16 +98,17 @@ Turbo 實測：`PENDING_RESULT` 到 `PENDING_SETTLE` 約 1.5 秒。
+ 
+ | # | 嚴重度 | 問題 | 依據 |
+ |---|---|---|---|
+-| 6.1 | 中 | **WS 重連後只補換期，不補最新開獎**：`catchUp` 只看這期是否過了開獎時間，看不出 previousPeriod 停在 N-1。結果整期 header 開獎號碼、Latest 都是 N-1；IB-620 的 Latest 封盤時記下 N-1 後藏起來，期號一直沒變，**整期都不會再出現**，要等下一次換期 | 讀 code，未實測 |
+-| 6.2 | 中 | **API 模式整期都是舊的開獎結果**：換期拿到的 previousPeriod 是 N-1（有資料但舊），之後沒有任何重拿。header 開獎號碼落後一期；IB-620 的 Latest 封盤時記下的就是 N-1，換期後仍是 N-1，**API 模式下 Latest 整期都不顯示** | 讀 code ＋ 後端行為（第 2 節），未實測 |
++| 6.1 | ✅ 已修（12/24，4.1 的重新連上補拉） | ~~**WS 重連後只補換期，不補最新開獎**~~：`catchUp` 只看這期是否過了開獎時間，看不出 previousPeriod 停在 N-1。結果整期 header 開獎號碼、Latest 都是 N-1；IB-620 的 Latest 封盤時記下 N-1 後藏起來，期號一直沒變，**整期都不會再出現**，要等下一次換期 | 讀 code，未實測 |
++| 6.2 | 中 | **API 模式整期都是舊的開獎結果**：換期拿到的 previousPeriod 是 N-1（有資料但舊），之後沒有任何重拿。header 開獎號碼落後一期。12/24 決定 **API 模式不處理、不輪詢**（不知道後端何時更新完，輪詢浪費資源）；Latest 改成換期後就顯示手上的 N-1（之前是整期不顯示） | 讀 code ＋ 後端行為（第 2 節），未實測 |
+ | 6.3 | 中 | **API 模式離開超過一期再回來可能停在舊期**：`switchToNextPeriod` 只往後換一期；換到的下一期也已過開獎時間時，header 的 `isAwaitingDraw` 是 false，`updateDrawCountDown` 不會再 emit，畫面停在不能下注的舊期。原本就有的行為，快速泰彩另有 `catchUp`（`game/index.vue:669`） | 讀 code，未實測 |
+ | 6.4 | 低 | KENO 的封號、統計兩種模式都打 API：每次換期 `listHotNumber` ＋ `getLotteryStatistic`，`PENDING_SETTLE` 再一次 `getLotteryStatistic`。後端沒有 WS 來源 | 實測 |
+-| 6.5 | 低 | 非 Turbo KENO 的 previousPeriod 更新較慢（staging 的 SLOVAKIA_KENO 12/24 一直停在 `20261224-118`，也沒推 `PENDING_SETTLE`），6.1、6.2 更容易發生 | 實測 |
++| 6.5 | 低 | 非 Turbo KENO 的 previousPeriod 更新較慢（staging 的 SLOVAKIA_KENO 12/24 一直停在 `20261224-118`，也沒推 `PENDING_SETTLE`）。加了 flag 後這種彩種每期換期後都會一直滾球、Latest 不顯示（刻意不設上限，見 4.1） | 實測 |
+ 
+-### 修正方向（待決定）
++### 修正方向
+ 
+-| 對應 | 做法 | 取捨 |
++| 對應 | 做法 | 狀態 |
+ |---|---|---|
+-| 6.1 | 連上後（`onWsConnected`）與 detail 載完時，除了過期換期，再判斷「上一期應該已開獎但 previousPeriod 不是它」（previousPeriod 的期號 ≠ 目前這期的前一期，或其開獎時間早於上一期），就 `requestLotteryDetail(目前這期)` 走 `applyLotteryPreviousPeriod` | 改動小、只動 WS；要注意非 Turbo 後端本來就慢，不能變成一直重要 |
+-| 6.2 | API 模式換期後，在上一期 drawTime 之後幾秒靜默重抓一次 detail（或打歷史 API 拿最新 COMPLETED 一期），只更新 previousPeriod | 每期多一次 API；後端開獎延遲不固定，可能要重試一兩次 |
+-| 6.3 | API 模式換期後若新期已過開獎時間，比照快速泰彩用 `getLatestLotteryPeriod` 直接跳最新期 | 影響所有高頻彩的 API 模式，要另外測 |
++| 6.1 | 「最新開獎還在拉」flag ＋ 重新連上時 flag 還在就用 WS 再要一次目前這期 | 12/24 已做（4.1） |
++| 6.2 | 不做：API 模式不輪詢 | 12/24 決定 |
++| 6.3 | API 模式換期後若新期已過開獎時間，比照快速泰彩用 `getLatestLotteryPeriod` 直接跳最新期 | 待決定；影響所有高頻彩的 API 模式，要另外測 |
++| 之後 | PH 2D～6D header 號碼滾動、首頁卡片／手機選單用同一個 flag 判斷「還在拉獎」 | 待做 |
+diff --git a/src/hooks/ws/lotteryPeriodWs.ts b/src/hooks/ws/lotteryPeriodWs.ts
+index 2be61c1..2152b0a 100644
+--- a/src/hooks/ws/lotteryPeriodWs.ts
++++ b/src/hooks/ws/lotteryPeriodWs.ts
+@@ -37,7 +37,18 @@ interface LotteryDetailMessage {
+ 	data?: LotteryDetailData
+ }
+ 
+-type LotteryDetailListener = (data: LotteryDetailData) => void
++/**
++ * 為什麼要這一期的資料，跟著回應一起給 listener：
++ * - next：PENDING_RESULT 換期。這時 previousPeriod 還是再上一期，最新開獎還在拉
++ * - settle：PENDING_SETTLE 後再要一次。不管 previousPeriod 有沒有變，都當作最新開獎已經拉完
++ * - reconnect：重新連上後補抓（期數過期跳最新一期，或最新開獎還在拉時再要一次目前這期），一樣當作拉完
++ */
++export type LotteryDetailReason = 'next' | 'settle' | 'reconnect'
++export interface LotteryDetailMeta {
++	reason: LotteryDetailReason
++}
++
++type LotteryDetailListener = (data: LotteryDetailData, meta: LotteryDetailMeta) => void
+ 
+ const LOTTERY_DETAIL_DESTINATION = '/user/queue/lottery-detail'
+ 
+@@ -53,8 +64,38 @@ const pruneRequestedPeriodIds = (now: number) => {
+ 	})
+ }
+ 
++// 送出的請求原因，依期號排隊（先進先出）：同一期常常先為換期（next）、1～2 秒後又為 PENDING_SETTLE（settle）各要一次，
++// 回應照送出順序回來，第 N 個回應就對到第 N 個原因。回應遺失時排隊的原因會錯位，靠 TTL 清掉
++const requestReasons = new Map<number, { reason: LotteryDetailReason; at: number }[]>()
++
++const pushRequestReason = (lotteryPeriodId: number, reason: LotteryDetailReason, now: number) => {
++	requestReasons.forEach((queue, id) => {
++		const alive = queue.filter((entry) => now - entry.at <= REQUESTED_ENTRY_TTL_MS)
++		if (alive.length) requestReasons.set(id, alive)
++		else requestReasons.delete(id)
++	})
++	const queue = requestReasons.get(lotteryPeriodId) || []
++	queue.push({ reason, at: now })
++	requestReasons.set(lotteryPeriodId, queue)
++}
++
++// 送不出去時把剛排進去的原因拿掉
++const dropLastRequestReason = (lotteryPeriodId: number) => {
++	const queue = requestReasons.get(lotteryPeriodId)
++	queue?.pop()
++	if (!queue?.length) requestReasons.delete(lotteryPeriodId)
++}
++
++// 對不到（例如別的分頁要的、TTL 已過）就當作換期
++const takeRequestReason = (lotteryPeriodId: number): LotteryDetailReason => {
++	const queue = requestReasons.get(lotteryPeriodId)
++	const entry = queue?.shift()
++	if (!queue?.length) requestReasons.delete(lotteryPeriodId)
++	return entry?.reason || 'next'
++}
++
+ // 透過 WS 要某一期的資料，回應走 /user/queue/lottery-detail，分發給所有 listener
+-export const requestLotteryDetail = (lotteryPeriodId: number) => {
++export const requestLotteryDetail = (lotteryPeriodId: number, reason: LotteryDetailReason = 'next') => {
+ 	const now = Date.now()
+ 	const requestedAt = requestedPeriodIds.get(lotteryPeriodId)
+ 	if (requestedAt && now - requestedAt < WS_DETAIL_RETRY_MS) return
+@@ -63,9 +104,11 @@ export const requestLotteryDetail = (lotteryPeriodId: number) => {
+ 
+ 	pruneRequestedPeriodIds(now)
+ 	requestedPeriodIds.set(lotteryPeriodId, now)
++	pushRequestReason(lotteryPeriodId, reason, now)
+ 	// 沒連線送不出去，移掉讓下一次推播可以重送；這段期間計時器會退回打 API
+ 	if (!wsClient.publish('/app/lotteryDetail', { lotteryPeriodId })) {
+ 		requestedPeriodIds.delete(lotteryPeriodId)
++		dropLastRequestReason(lotteryPeriodId)
+ 	}
+ }
+ 
+@@ -84,9 +127,11 @@ const refreshSettledPeriod = (settledPeriodId: number, nextLotteryPeriodId: numb
+ 	refreshedSettledPeriodIds.set(settledPeriodId, now)
+ 	// 換期那次可能漏了（例如剛連上），這次回來的也會走正常換期，所以一起記進 requestedPeriodIds
+ 	requestedPeriodIds.set(nextLotteryPeriodId, now)
++	pushRequestReason(nextLotteryPeriodId, 'settle', now)
+ 	if (!wsClient.publish('/app/lotteryDetail', { lotteryPeriodId: nextLotteryPeriodId })) {
+ 		refreshedSettledPeriodIds.delete(settledPeriodId)
+ 		requestedPeriodIds.delete(nextLotteryPeriodId)
++		dropLastRequestReason(nextLotteryPeriodId)
+ 	}
+ }
+ 
+@@ -153,10 +198,11 @@ const onLotteryDetailMessage = (m: LotteryDetailMessage) => {
+ 		return
+ 	}
+ 
++	const meta: LotteryDetailMeta = { reason: takeRequestReason(Number(data.lotteryPeriod?.lotteryPeriodId)) }
+ 	detailListeners.forEach((listener) => {
+ 		// 一個使用者出錯不要影響其他使用者
+ 		try {
+-			listener(data)
++			listener(data, meta)
+ 		} catch (e) {
+ 			console.error('[ws] lottery-detail listener error:', e)
+ 		}
+@@ -190,6 +236,7 @@ watch(
+ 		// 不清掉的話補抓要同一期時會被去重擋住，要等下一期推播才換得過去
+ 		requestedPeriodIds.clear()
+ 		refreshedSettledPeriodIds.clear()
++		requestReasons.clear()
+ 		connectedListeners.forEach((listener) => {
+ 			try {
+ 				listener()
+diff --git a/src/hooks/ws/useGamePeriodWs.ts b/src/hooks/ws/useGamePeriodWs.ts
+index 97cb5b7..e4b6322 100644
+--- a/src/hooks/ws/useGamePeriodWs.ts
++++ b/src/hooks/ws/useGamePeriodWs.ts
+@@ -6,14 +6,19 @@ import { WS_PERIOD_LOTTERY_CODES } from '@/constants/lotteryCategory'
+ import { getLatestLotteryPeriod } from '@/api/lottery'
+ import { isStaleWsPeriod } from '@/utils/lottery-display'
+ import { acquireLotteryPeriodTopic, onLotteryDetail, onWsConnected, requestLotteryDetail } from './lotteryPeriodWs'
+-import type { LotteryDetailData } from './lotteryPeriodWs'
++import type { LotteryDetailData, LotteryDetailMeta } from './lotteryPeriodWs'
++
++export interface NextPeriodOptions {
++	// 新的一期 previousPeriod 還是舊的、最新開獎還在拉（PENDING_RESULT 換期）
++	latestResultPending: boolean
++}
+ 
+ /**
+  * 遊戲頁的 Turbo 彩種 WS 換期：只訂目前這支彩，收到它的下一期資料就交給 onNextPeriod。
+  * 換到非 Turbo 彩種時自動取消訂閱。
+  * Header 倒數那邊用 isWsPeriodUpdate() 判斷 WS 連著時不打 API，見 views/game/index.vue 的 countdownEndEvent。
+  */
+-export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unknown) => {
++export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData, options: NextPeriodOptions) => unknown) => {
+ 	const lotteryStore = useLotteryStore()
+ 
+ 	const lotteryCode = computed<string | null>(() => {
+@@ -25,17 +30,32 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 	let applyingPeriodId: number | null = null
+ 	// 換期途中又收到同一期（IB-614 PENDING_SETTLE 後再要的那次，previousPeriod 已經是剛開的號碼）：
+ 	// 先留著，換完再拿來更新最新開獎。後端開獎快的時候只比換期晚 1～2 秒，常常會碰到
+-	let pendingRefresh: LotteryDetailData | null = null
++	// latestPulled：這次是 PENDING_SETTLE 或重新連上後拉的，套用後要移除「最新開獎還在拉」flag
++	type PendingRefresh = { data: LotteryDetailData; latestPulled: boolean }
++	let pendingRefresh: PendingRefresh | null = null
++	// 取出並清空；用函式讀，TS 才不會沿用換期前設 null 時推斷的型別（await 期間另一次 onDetail 會寫入）
++	const takePendingRefresh = () => {
++		const refresh = pendingRefresh
++		pendingRefresh = null
++		return refresh
++	}
++
++	// 更新最新開獎；是 PENDING_SETTLE／重新連上後拉回來的，不管 previousPeriod 有沒有變都移除 flag
++	const applyRefresh = (data: LotteryDetailData, latestPulled: boolean) => {
++		lotteryStore.applyLotteryPreviousPeriod(data)
++		if (latestPulled) lotteryStore.clearLatestResultPending(data)
++	}
+ 
+-	const onDetail = async (data: LotteryDetailData) => {
++	const onDetail = async (data: LotteryDetailData, meta?: LotteryDetailMeta) => {
+ 		const current: LotteryDetailData = lotteryStore.lotteryDetail
+ 		if (data.lotteryCode !== current?.lotteryCode) return
+ 
+ 		const nextId = Number(data.lotteryPeriod?.lotteryPeriodId)
+ 		if (!nextId) return
++		const latestPulled = meta?.reason === 'settle' || meta?.reason === 'reconnect'
+ 		// 同一期：不換期，只更新最新開獎（previousPeriod）
+ 		if (nextId === Number(current?.lotteryPeriod?.lotteryPeriodId)) {
+-			lotteryStore.applyLotteryPreviousPeriod(data)
++			applyRefresh(data, latestPulled)
+ 			return
+ 		}
+ 		// 只往後換：晚到的舊期資料不處理。期號不保證遞增，先後用開獎時間比
+@@ -43,22 +63,23 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 		const currentDrawTime = Number(current?.lotteryPeriod?.drawTime)
+ 		if (currentDrawTime && nextDrawTime <= currentDrawTime) return
+ 		if (applyingPeriodId === nextId) {
+-			pendingRefresh = data
++			pendingRefresh = { data, latestPulled: latestPulled || Boolean(pendingRefresh?.latestPulled) }
+ 			return
+ 		}
+ 
+ 		applyingPeriodId = nextId
+ 		pendingRefresh = null
+ 		try {
+-			await onNextPeriod(data)
++			// PENDING_RESULT 換期帶 flag；PENDING_SETTLE、重新連上後拉的（換期那次漏了才會走到這）已經是拉完的資料，不帶
++			await onNextPeriod(data, { latestResultPending: !latestPulled })
+ 		} catch (e) {
+ 			console.error('[ws] apply next period error:', e)
+ 		} finally {
+ 			if (applyingPeriodId === nextId) {
+ 				applyingPeriodId = null
+-				// 沒換成（使用者切彩等）時 applyLotteryPreviousPeriod 會因期號對不上什麼都不做
+-				if (pendingRefresh) lotteryStore.applyLotteryPreviousPeriod(pendingRefresh)
+-				pendingRefresh = null
++				// 沒換成（使用者切彩等）時 applyLotteryPreviousPeriod、clearLatestResultPending 會因期號對不上什麼都不做
++				const refresh = takePendingRefresh()
++				if (refresh) applyRefresh(refresh.data, refresh.latestPulled)
+ 			}
+ 		}
+ 	}
+@@ -101,14 +122,27 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 			// 期號不保證遞增，只比是不是同一期；真的比較舊的話 onDetail 會用開獎時間擋掉
+ 			if (!latestId || now?.lotteryCode !== current.lotteryCode) return
+ 			if (latestId === Number(now?.lotteryPeriod?.lotteryPeriodId)) return
+-			requestLotteryDetail(latestId)
++			requestLotteryDetail(latestId, 'reconnect')
+ 		} catch (e) {
+ 			// 補抓失敗就等下一次連上或推播
+ 		} finally {
+ 			catchingUp = false
+ 		}
+ 	}
+-	const offConnected = onWsConnected(catchUp)
++	// 重新連上時：期數過期就跳最新一期；沒過期但最新開獎還在拉（切背景、斷線時漏掉 PENDING_SETTLE），
++	// 就再要一次目前這期，回來當作拉完、移除 flag。只在連上時送一次，不輪詢。
++	// 不放進下面 detail 載完的 watch：PENDING_RESULT 換期後馬上會觸發它，flag 會被立刻移除
++	const onConnected = () => {
++		const current = lotteryStore.lotteryDetail as LotteryDetailData & { isLoading?: boolean; isLatestResultPending?: boolean }
++		if (!lotteryCode.value || current?.isLoading) return
++		if (isStaleWsPeriod(current)) {
++			catchUp()
++			return
++		}
++		const currentId = Number(current?.lotteryPeriod?.lotteryPeriodId)
++		if (current?.isLatestResultPending && currentId) requestLotteryDetail(currentId, 'reconnect')
++	}
++	const offConnected = onWsConnected(onConnected)
+ 
+ 	// detail 載完（或換期、換彩）時，WS 已經連著也要補一次：
+ 	// 連上的當下 detail 還在載入會被上面跳過，掛載時已經連著則根本不會收到連上事件。
+diff --git a/src/stores/modules/lottery.js b/src/stores/modules/lottery.js
+index 09191f8..66c7a55 100644
+--- a/src/stores/modules/lottery.js
++++ b/src/stores/modules/lottery.js
+@@ -1138,8 +1138,11 @@ export const useLotteryStore = defineStore("lottery", {
+      * 等待期間舊期已經封盤（CANNOT_BET），多等一個請求不影響下注。
+      * 抓失敗就照樣換期、封號先清空，背景再試一次。
+      * 回傳是否真的換了：等待期間又換過（使用者切彩、API 退回先完成）就回 false。
++     *
++     * options.latestResultPending：PENDING_RESULT 換期時帶 true，寫進 lotteryDetail.isLatestResultPending，
++     * 表示 previousPeriod 還是舊的、最新開獎還在拉，見 markLatestResultPending。
+      */
+-    async applyLotteryDetail(data) {
++    async applyLotteryDetail(data, { latestResultPending = false } = {}) {
+       if (!isCompleteLotteryDetail(data)) return false;
+       // 推播比還在等的 getLotteryDetail 新，讓它回來時不要蓋掉
+       const seq = ++lotteryDetailSeq;
+@@ -1162,6 +1165,7 @@ export const useLotteryStore = defineStore("lottery", {
+         isFavourite: isFavorite,
+         isLoading: false,
+         isPartial: false,
++        isLatestResultPending: latestResultPending,
+       };
+       this.updateLotteryPeriodStatus(true);
+ 
+@@ -1216,6 +1220,30 @@ export const useLotteryStore = defineStore("lottery", {
+       }
+       return true;
+     },
++    /**
++     * 「最新開獎還在拉」flag（lotteryDetail.isLatestResultPending），只有 WS 模式會設：
++     * - 開獎倒數歸零（markLatestResultPending）、PENDING_RESULT 換期（applyLotteryDetail）時設
++     * - PENDING_SETTLE 後、或重新連上後透過 WS 拉回這一期就移除（clearLatestResultPending），
++     *   不管 previousPeriod 有沒有變都當作拉完
++     * API 寫入 lotteryDetail 是整包換掉，不帶這個欄位，所以 API 模式永遠是 false（不輪詢後端）。
++     * 後端一直沒推 PENDING_SETTLE 時 flag 會留到下一次換期，畫面一直滾，刻意不設上限，看得出後端沒更新。
++     * header 的 KENO 開獎列靠它繼續滾球、注區靠它藏 Latest。
++     */
++    markLatestResultPending() {
++      const detail = this.lotteryDetail;
++      if (!detail?.lotteryPeriod || detail.isLoading) return;
++      // header 的計時器每 900ms 才檢查一次，推播換期可能先到：已經是下一期（還沒到開獎時間）就不要標，
++      // 不然 PENDING_SETTLE 已經移除過的 flag 會被重新設回去，整期一直滾
++      const drawTime = Number(detail.lotteryPeriod.drawTime);
++      if (!drawTime || drawTime > Date.now()) return;
++      detail.isLatestResultPending = true;
++    },
++    clearLatestResultPending({ lotteryCode, lotteryPeriod } = {}) {
++      const detail = this.lotteryDetail;
++      if (!detail?.isLatestResultPending || detail.lotteryCode !== lotteryCode) return;
++      if (Number(detail.lotteryPeriod?.lotteryPeriodId) !== Number(lotteryPeriod?.lotteryPeriodId)) return;
++      detail.isLatestResultPending = false;
++    },
+     updateLotteryPeriodStatus(shouldMapGameData = false) {
+       let currentTime = new Date().getTime();
+       let endTime = this.lotteryDetail.lotteryPeriod.betEndTime;
+diff --git a/src/views/game/header/index.vue b/src/views/game/header/index.vue
+index b9219b0..8ab1334 100644
+--- a/src/views/game/header/index.vue
++++ b/src/views/game/header/index.vue
+@@ -81,7 +81,7 @@
+                     :numbers="previousDrawInfo.fullNumber"
+                     :combinations="previousDrawInfo.combinations"
+                     :lottery-code="lotteryStore.lotteryDetail.lotteryCode"
+-                    :pending="isAwaitingDraw"
++                    :pending="isKenoResultPending"
+                 />
+             </Teleport>
+             <button
+@@ -160,7 +160,7 @@
+             :combinations="previousDrawInfo.combinations"
+             :lottery-code="lotteryStore.lotteryDetail.lotteryCode"
+             :is-h5="!isDesktop"
+-            :pending="isAwaitingDraw"
++            :pending="isKenoResultPending"
+         />
+         <button
+             v-else-if="!isDesktop && previousDrawInfo && isPhMode"
+@@ -293,6 +293,9 @@ const previousDrawInfo = computed(() => {
+ const bannerIssueNumber = computed(() => previousDrawInfo.value?.issueNumber || '')
+ // KENO 用開獎球號＋屬性標籤的橫幅取代一般彩種的「上一期結果」按鈕。
+ const isKenoLottery = computed(() => lotteryStore.lotteryDetail?.lotteryCode.includes("KENO"))
++// KENO 開獎列滾球：等開獎倒數期間，加上 WS 模式下最新開獎還在拉（已經開新局也繼續滾，
++// PENDING_SETTLE 後拉回資料才停），見 store 的 markLatestResultPending
++const isKenoResultPending = computed(() => isAwaitingDraw.value || Boolean(lotteryStore.lotteryDetail?.isLatestResultPending))
+ const isYeekeeLottery = computed(() => {
+     return lotteryStore.lotteryDetail?.lotteryCategory === 'YEEKEE'
+         || lotteryStore.lotteryDetail?.lotteryPeriod?.category === 'YEEKEE'
+diff --git a/src/views/game/index.vue b/src/views/game/index.vue
+index 71fca10..2766417 100644
+--- a/src/views/game/index.vue
++++ b/src/views/game/index.vue
+@@ -620,9 +620,9 @@ const handleSwipeEnd = () => {
+ // IB-476 Turbo 彩種：WS 推來下一期就直接換掉 store 的 lotteryDetail，不打 detail API。
+ // query 的 lotteryPeriodId 也跟著換，重新整理才會停在新的一期；
+ // store 已經是這一期，父層（home/lottery）看到就只同步 query、不重建 <Game>，見那邊的 route watch。
+-useGamePeriodWs(async (data) => {
++useGamePeriodWs(async (data, { latestResultPending }) => {
+   // 封號、KENO 統計回來才換期；等待期間又換過（使用者切彩、API 退回先完成）就不動 query
+-  const applied = await lotteryStore.applyLotteryDetail(data);
++  const applied = await lotteryStore.applyLotteryDetail(data, { latestResultPending });
+   if (!applied) return;
+   await router.replace({
+     query: { ...route.query, lotteryPeriodId: data.lotteryPeriod.lotteryPeriodId },
+@@ -659,8 +659,14 @@ const countdownEndEvent = async (payload = {}) => {
+   // WS 連著的 Turbo 彩種換期靠推播：
+   // 封盤只在本地把 status2 改成不能下注（header 會接著跑開獎倒數）；開獎倒數歸零先等推播，10 秒沒來才退回打 API
+   if (isWsPeriodUpdate(lotteryStore.lotteryDetail)) {
+-    if (payload.nextLotteryPeriodId) scheduleDrawFallback(payload.nextLotteryPeriodId);
+-    else lotteryStore.updateLotteryPeriodStatus();
++    if (payload.nextLotteryPeriodId) {
++      // 開獎倒數歸零到 PENDING_RESULT 換期之間（等推播＋封號 API，約 1 秒）也算最新開獎還在拉，
++      // header 的滾球才不會在這段停下來、閃出舊號碼。換期時 applyLotteryDetail 會接著帶上 flag
++      lotteryStore.markLatestResultPending();
++      scheduleDrawFallback(payload.nextLotteryPeriodId);
++    } else {
++      lotteryStore.updateLotteryPeriodStatus();
++    }
+     return;
+   }
+ 
+diff --git a/src/views/game/ph/index.vue b/src/views/game/ph/index.vue
+index f50f63b..daadbf7 100644
+--- a/src/views/game/ph/index.vue
++++ b/src/views/game/ph/index.vue
+@@ -242,14 +242,16 @@ const isKenoPick = computed(() => selectedGame.value?.id.toLowerCase().includes(
+ const kenoLatestDrawKey = computed(() => String(getLotteryPreviousPeriod(lotteryStore)?.issueNumber || ""));
+ 
+ // IB-620：封盤（betEndTime）之後到新的開獎結果進來之前，上一期的 Latest 狀態先拿掉
+-// （注區 Latest 小標、五行呼吸光暈、刻度軸落點）。
+-// 不用 isAwaitingDrawWindow 判斷：它在 computed 裡讀 Date.now()，時間到了 computed 不會自己重算；
+-// 而且開獎倒數歸零後新結果要再等幾秒才進來，只看倒數的話舊的 Latest 會閃回來。
+-// 做法：封盤那一刻記下當下的上期期號，期號還是它就藏著，換成新的一期才放出來（同時觸發五行脈衝）。
+-const kenoHiddenDrawKey = ref(null);
++// （注區 Latest 小標、五行呼吸光暈、刻度軸落點）。分兩段：
++// 1. 封盤到換期：封盤那一刻記下這期的期號，還在這期就藏著。
++//    不用 isAwaitingDrawWindow：它在 computed 裡讀 Date.now()，時間到了 computed 不會自己重算
++// 2. 換期後：看 store 的「最新開獎還在拉」flag（只有 WS 模式會設，PENDING_SETTLE 後拉回資料就移除）。
++//    API 模式沒有 flag，換期後就顯示手上的 previousPeriod（可能是舊的），不輪詢後端
++// 拉回來的上期期號變了，五行脈衝會跟著播；沒變就只把 Latest 放回來
++const kenoClosedPeriodId = ref(null);
+ let kenoBetCloseTimer = null;
+ const hideKenoLatestUntilNextDraw = () => {
+-  kenoHiddenDrawKey.value = kenoLatestDrawKey.value || null;
++  kenoClosedPeriodId.value = lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId ?? null;
+ };
+ watch(
+   () => [isKenoTab.value, lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId, lotteryStore.lotteryDetail?.lotteryPeriod?.betEndTime],
+@@ -268,9 +270,11 @@ watch(
+   { immediate: true }
+ );
+ onBeforeUnmount(() => window.clearTimeout(kenoBetCloseTimer));
+-const isKenoLatestHidden = computed(() => (
+-  kenoHiddenDrawKey.value !== null && kenoHiddenDrawKey.value === kenoLatestDrawKey.value
+-));
++const isKenoLatestHidden = computed(() => {
++  const detail = lotteryStore.lotteryDetail;
++  if (detail?.isLatestResultPending) return true;
++  return kenoClosedPeriodId.value !== null && kenoClosedPeriodId.value === detail?.lotteryPeriod?.lotteryPeriodId;
++});
+ 
+ // 上一期開出的注區（設計稿的「得獎」狀態）。開獎結果 map 的 key/value 直接組成注區 id，
+ // 和 header 彩果標籤同一份資料，兩邊不會不同步。

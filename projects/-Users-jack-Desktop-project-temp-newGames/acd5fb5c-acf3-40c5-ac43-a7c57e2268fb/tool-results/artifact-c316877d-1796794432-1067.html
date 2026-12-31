@@ -1,0 +1,1002 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<title>Huaylotto 審視總覽</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky toolbar · left index rail · main column of screen cards (PC frame + phone frame side by side) */
+:root {
+  --bg: #f2f5f8; --surface: #ffffff; --surface-2: #e9eef3; --line: #d5dde4; --fg: #17212b; --muted: #5c6874;
+  --accent: #0089e6; --accent-soft: #e3f3ff;
+  --ok: #0a7d36; --warn: #9a5b00; --bad: #c4001b; --prop: #2457d6; --demo: #5d6875;
+  --f-body: "Noto Sans TC", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-thai: "IBM Plex Sans Thai", "Noto Sans TC", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f151b; --surface: #17202a; --surface-2: #1f2a35; --line: #2c3a47; --fg: #e6edf3; --muted: #9aa8b5;
+  --accent: #42adff; --accent-soft: #12314a; --ok: #4fd17f; --warn: #f0b04a; --bad: #ff6b7f; --prop: #7ea2ff; --demo: #a3aebb; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #17202a; --surface-2: #1f2a35; --line: #2c3a47; --fg: #e6edf3; --muted: #9aa8b5;
+  --accent: #42adff; --accent-soft: #12314a; --ok: #4fd17f; --warn: #f0b04a; --bad: #ff6b7f; --prop: #7ea2ff; --demo: #a3aebb; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+[lang="th"], .th { font-family: var(--f-thai); }
+a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar__in { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; max-width: 1680px; margin: 0 auto; }
+.bar h1 { font-size: 17px; margin: 0; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.bar h1 img { width: 28px; height: 28px; border-radius: 7px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg a, .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 6px; font-weight: 600; text-decoration: none; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.seg .on { background: var(--accent); color: #fff; }
+.ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.ctl select, .ctl input[type=search] { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--fg); min-width: 0; }
+.ctl input[type=search] { width: 140px; }
+.ctl select { -webkit-appearance: none; appearance: none; padding: 5px 34px 5px 10px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237a8794' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; }
+.sp { flex: 1; }
+.wrap { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; max-width: 1680px; margin: 0 auto;
+  padding-block: 20px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 70px); align-self: start; max-height: calc(100vh - 90px); overflow: auto; font-size: 13px; padding-right: 4px; }
+.toc details { margin-bottom: 6px; }
+.toc__sec { margin: 14px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.toc__sec:first-child { margin-top: 0; }
+.sec-title--tf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.sec-title--tf h2 { font-size: inherit; margin: 0; }
+.sec-title { font-size: 22px; margin: 18px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--surface-2); }
+.toc summary { font-weight: 700; cursor: pointer; padding: 4px 0; list-style: none; }
+.toc summary::-webkit-details-marker { display: none }
+.toc summary::before { content: "▸ "; color: var(--muted); }
+.toc details[open] > summary::before { content: "▾ "; }
+.toc ol { list-style: none; margin: 0; padding: 0 0 0 10px; display: flex; flex-direction: column; }
+.toc li a { display: grid; grid-template-columns: 38px 1fr; gap: 4px; padding: 3px 6px; border-radius: 5px; color: var(--fg); text-decoration: none; }
+.toc li a:hover { background: var(--surface-2); }
+.toc li a.cur { background: var(--accent-soft); }
+.toc .id { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+main { min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.sec h2 { font-size: 20px; margin: 0 0 4px; text-wrap: balance; }
+.sec > p.lead { color: var(--muted); margin: 0 0 12px; max-width: 75ch; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.fact b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.fact span { color: var(--muted); font-size: 12px; }
+.note { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 6px; padding: 10px 12px; margin-top: 10px; max-width: 110ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.b { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 11.5px; font-weight: 700; border: 1px dashed currentColor; white-space: nowrap; }
+.b-verified { color: var(--ok) } .b-inferred { color: var(--warn) } .b-pending { color: var(--bad) } .b-proposal { color: var(--prop) } .b-demo { color: var(--demo) }
+.tw { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; background: var(--surface-2); padding: 8px 10px; white-space: nowrap; font-weight: 700; position: sticky; top: 0; }
+td { padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+td.mono, .mono { font-family: var(--f-mono); font-size: 12px; white-space: nowrap; }
+.t-plays { min-width: 1250px; } .t-matrix { min-width: 1150px; } .t-pend { min-width: 720px; }
+.cards { display: flex; flex-direction: column; gap: 22px; }
+.grp-title { font-size: 16px; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; scroll-margin-top: 80px; }
+.card[hidden] { display: none !important; }
+.card__head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card__id { font-family: var(--f-mono); font-weight: 600; background: var(--surface-2); padding: 2px 8px; border-radius: 5px; }
+.card__name { font-weight: 700; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; background: var(--surface-2); border-radius: 5px; padding: 1px 7px; color: var(--muted); }
+.chip b { color: var(--fg); font-weight: 600; }
+.card__frames { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 14px; align-items: start; background: var(--bg); }
+.fr { min-width: 0; }
+.fr__cap { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.fr__cap a, .fr__cap button { font-size: 12px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+.vp { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.vp iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
+.vp .ph { position: absolute; inset: 0; display: grid; place-items: center; color: #6b7480; font-size: 13px; background: repeating-linear-gradient(45deg, #f4f6f8, #f4f6f8 10px, #eef1f4 10px, #eef1f4 20px); }
+.card__foot { padding: 8px 14px 12px; font-size: 12.5px; color: var(--muted); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
+.card__foot b { color: var(--fg); font-weight: 600; }
+.empty { padding: 24px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 7px; padding: 6px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn--pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .55; cursor: progress; }
+[hidden] { display: none !important; }
+.seg--ver .on[data-ver="base"] { background: var(--warn); }
+.seg--sm { padding: 2px; border-radius: 7px; }
+.seg--sm button { padding: 3px 9px; font-size: 12px; }
+.card__ver { margin-left: auto; }
+.card[data-ver="base"] { border-color: var(--warn); }
+.card[data-ver="base"] .card__frames { background: repeating-linear-gradient(135deg, var(--bg), var(--bg) 14px, var(--surface-2) 14px, var(--surface-2) 15px); }
+.newtag { margin-left: auto; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 6px; background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); white-space: nowrap; }
+.newtag--same { background: var(--surface-2); color: var(--muted); }
+.toc .newmark { display: inline-block; margin-left: 4px; font-size: 10.5px; font-weight: 700; line-height: 1; padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); vertical-align: 1px; }
+.vp .ph--new { background: var(--surface); color: var(--muted); text-align: center; padding: 16px; line-height: 1.6; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; max-width: calc(100vw - 32px); }
+/* unread (not yet handed off) markers */
+.toc li a { position: relative; }
+.toc li a.unread::before { content: ""; position: absolute; left: -7px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+.ucount { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.unread-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--bad); white-space: nowrap; }
+.unread-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.handoff { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, #000 45%, transparent); padding: 16px; }
+.modal__box { background: var(--surface); color: var(--fg); border-radius: 12px; max-width: 420px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.modal__box h3 { margin: 0; font-size: 17px; }
+.modal__box p { margin: 0; color: var(--muted); }
+.modal__act { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* static screenshot cards (default) ↔ live prototype (on demand) */
+.btn--sm { padding: 4px 10px; font-size: 12.5px; border-radius: 6px; }
+.okbtn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); background: transparent; color: var(--bad); cursor: pointer; white-space: nowrap; }
+.okbtn:hover { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.okbtn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ok) 45%, transparent); color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.okbtn[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.okbtn small { font-weight: 500; opacity: .85; }
+.toast--act { display: flex; align-items: center; gap: 12px; }
+.toast--act button { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline; }
+.card[data-mode="static"] .vp, .card[data-mode="static"] .fr__live, .card[data-mode="static"] .card__ver { display: none !important; }
+.card[data-mode="live"] .sv, .card[data-mode="live"] .sv__ctl { display: none !important; }
+.sv { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: #fff; width: 100%; }
+.fr[data-dev="m"] .sv { width: 280px; max-width: 100%; }
+.sv__img { position: absolute; max-width: none; height: auto; display: block; }
+.sv__b { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--p, 50%)) 0 0); }
+.sv__bar { position: absolute; top: 0; bottom: 0; left: var(--p, 50%); width: 2px; margin-left: -1px; background: var(--warn); pointer-events: none; }
+.sv__tag { position: absolute; top: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff; pointer-events: none; }
+.sv__tag--b { left: 6px; } .sv__tag--a { right: 6px; }
+.sv__none { display: grid; place-items: center; aspect-ratio: 16 / 10; color: var(--muted); font-size: 13px; }
+.sv__ctl { display: flex; align-items: center; gap: 10px; padding: 0 14px 12px; background: var(--bg); font-size: 12.5px; color: var(--muted); }
+.sv__ctl input { flex: 1; accent-color: var(--warn); }
+.card__notes { margin: 0; padding: 10px 14px; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
+.card__notes:empty { display: none; }
+.card__notes li { display: flex; gap: 8px; align-items: baseline; }
+.card__notes b { white-space: nowrap; }
+/* full-screen operation overlay */
+.fs { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
+.fs__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: calc(8px + env(safe-area-inset-top, 0px)) 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.fs__title { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.fs__stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; overflow: hidden; background: var(--surface-2); }
+.fs__stage iframe { border: 0; background: #fff; display: block; flex: none; }
+.fs__stage[data-dev="m"] iframe { border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+.fs__wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+.seg--ver .on[data-fsver="base"] { background: var(--warn); }
+/* overview: current-state code dropdown */
+.codes { border-top: 1px solid var(--line); background: var(--surface); }
+.codes > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--accent); }
+.codes > summary::marker { color: var(--accent); }
+.codes__hint { font-weight: 500; font-size: 12px; color: var(--muted); }
+.codes__body { border-top: 1px solid var(--line); }
+.cchip { font-family: var(--f-mono); font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); text-decoration: none; }
+.cchip:hover { background: var(--accent-soft); }
+.fl__commits { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.affects { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.affects a { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); text-decoration: none; }
+/* change log: filters · months · milestones */
+.chf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 62px); z-index: 5; }
+.chf input[type=date] { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; color: var(--fg); }
+.chf #fKey { width: 220px; max-width: 100%; }
+.chf__ty { display: inline-flex; gap: 4px; align-items: center; color: var(--fg); }
+.chf__fold { display: inline-flex; gap: 6px; }
+.chf__count { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.month { display: flex; flex-direction: column; }
+.month > summary { cursor: pointer; font-size: 17px; font-weight: 700; padding: 8px 0; border-bottom: 2px solid var(--line); display: flex; align-items: baseline; gap: 10px; }
+.month__n { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.month__list { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+.milestone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); border: 1px dashed var(--ok); color: var(--ok); font-weight: 700; }
+.milestone__meta { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 700px) { .chf { position: static; } .chf__count { margin-left: 0; } }
+/* change cards */
+.ty { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 5px; }
+.ty-rev { background: var(--surface-2); color: var(--bad); text-decoration: line-through; }
+.ty-new { background: var(--accent-soft); color: var(--accent); } .ty-mod { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); } .ty-proto { background: var(--surface-2); color: var(--muted); }
+.commit__meta { color: var(--muted); font-size: 12.5px; }
+.commit__shots { padding: 14px; display: flex; flex-direction: column; gap: 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.noshot { padding: 10px 14px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.shot__bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.shot__cap, figcaption { display: flex; gap: 8px; align-items: center; font-weight: 600; min-width: 0; }
+.shot__cap { flex: 1; }
+.shot__open { font-size: 12.5px; white-space: nowrap; }
+.shot__side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shot__side figure, .thumb { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.shot__side figcaption { font-size: 12.5px; color: var(--muted); }
+.shot img, .thumb img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: block; }
+.cmp { position: relative; --p: 50%; }
+.cmp img { width: 100%; }
+.cmp .cmp__b { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+.cmp__bar { position: absolute; top: 0; bottom: 0; left: var(--p); width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.cmp__l, .cmp__r { position: absolute; top: 8px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff; }
+.cmp__l { left: 8px; } .cmp__r { right: 8px; }
+.cmp__range { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.marks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.marks li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.mk { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e5484d; color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.thumbs__h, .files__h { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.files__h { padding: 10px 14px 4px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.thumb { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.thumb figcaption { font-size: 12.5px; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.thumb figcaption > span:not(.card__id) { line-height: 1.45; }
+.thumb .shot__open { margin-top: auto; }
+.thumbs img { aspect-ratio: 16 / 10; object-fit: contain; object-position: top; background: #fff; }
+.fl > summary { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.fl__no { color: #e5484d; font-size: 16px; font-weight: 700; }
+.fl__tags { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.dt { overflow-x: auto; max-height: 70vh; border-top: 1px solid var(--line); background: var(--bg); }
+.dt table { font-family: var(--f-mono); font-size: 12px; line-height: 1.5; width: max-content; min-width: 100%; }
+.dt th { position: sticky; top: 0; z-index: 1; font-family: var(--f-body); font-size: 11.5px; padding: 4px 10px; }
+.dt td { border: 0; padding: 0 10px; white-space: pre; vertical-align: top; }
+.dt td:nth-child(-n+2) { text-align: right; color: var(--muted); user-select: none; min-width: 44px; border-right: 1px solid var(--line); }
+.dt tr.da td:last-child, .dt tr.da td:nth-child(2) { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.dt tr.dd td:last-child, .dt tr.dd td:first-child { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.dt tr.dh td { text-align: left !important; min-width: 0; color: var(--prop); background: var(--surface-2); padding: 4px 10px; font-family: var(--f-body); }
+.sg { display: inline-block; width: 14px; color: var(--muted); }
+@media (max-width: 700px) { .shot__side { grid-template-columns: 1fr; } }
+/* changes view */
+.chv { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px;
+  padding-block: 20px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sc { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.sc-shared { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.sc-tf { background: var(--accent-soft); color: var(--accent); }
+.sc-proto { background: var(--surface-2); color: var(--muted); }
+.commit { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.commit__sum { list-style: none; cursor: pointer; display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 12px 14px; }
+.commit__sum::-webkit-details-marker { display: none }
+.commit__sum:hover { background: var(--surface-2); }
+.commit__chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+.commit[open] > .commit__sum .commit__chev { transform: rotate(45deg); }
+.commit__subj { font-weight: 700; font-size: 15px; min-width: 0; }
+.commit__sum .commit__meta { grid-column: 2 / -1; }
+.commit__why { grid-column: 2 / -1; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.commit[open] > .commit__sum .commit__why { display: none; }
+.commit[open] > .commit__sum { border-bottom: 1px solid var(--line); }
+@media (max-width: 700px) { .commit__sum { display: flex; flex-wrap: wrap; } .commit__subj { flex: 1 1 60%; } .commit__sum .commit__meta, .commit__why { flex-basis: 100%; padding-left: 24px; } }
+.commit__head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.commit__title { font-weight: 700; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.commit__body { white-space: pre-wrap; color: var(--muted); font-size: 13px; margin: 0; }
+.fl { border-top: 1px solid var(--line); }
+.fl:first-child { border-top: 0; }
+.fl > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 14px; cursor: pointer; list-style: none; }
+.fl > summary::-webkit-details-marker { display: none }
+.fl > summary:hover { background: var(--surface-2); }
+.fl__path { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.fl__note { grid-column: 2 / -1; font-size: 12.5px; color: var(--muted); }
+.fl__stat { font-family: var(--f-mono); font-size: 12px; white-space: nowrap; }
+.fl__stat .a { color: var(--ok) } .fl__stat .d { color: var(--bad) }
+.diff { margin: 0; overflow-x: auto; font-family: var(--f-mono); font-size: 12px; line-height: 1.5; background: var(--bg); border-top: 1px solid var(--line); max-height: 70vh; }
+.diff span { display: block; padding: 0 14px; white-space: pre; min-width: max-content; }
+.diff .la { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.diff .ld { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.diff .lh { color: var(--prop); background: var(--surface-2); }
+.diff .lm { color: var(--muted); }
+@media (max-width: 980px) {
+  .wrap { grid-template-columns: 1fr; }
+  .toc { position: static; max-height: none; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; }
+  .card__frames { grid-template-columns: 1fr; }
+  .card__foot { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) { .bar { position: static; } .toc { max-height: 50vh; overflow: auto; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+/* 泰國快彩優化 view */
+@media (max-width: 520px) { .bar nav.seg { flex-wrap: wrap; max-width: 100%; } }
+.tfo-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.tfo-item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tfo-item h3 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: baseline; }
+.tfo-item h3 .card__id { font-size: 12px; }
+.tfo-item dl { margin: 0; display: grid; grid-template-columns: 4.5em 1fr; gap: 4px 8px; font-size: 13px; }
+.tfo-item dt { color: var(--muted); } .tfo-item dd { margin: 0; min-width: 0; }
+.tfo-item .files { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.tfo-item { grid-template-columns: minmax(0, 1fr); }
+.tfo-code { min-width: 0; margin: 4px -14px -12px; border-radius: 0 0 10px 10px; overflow: hidden; }
+.tfo-code .codes__body, .tfo-code__f { min-width: 0; }
+.tfo-item:has(.tfo-code[open]) { grid-column: 1 / -1; }
+.tfo-item { scroll-margin-top: 84px; }
+.tfo-img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.tfo-code__f + .tfo-code__f { border-top: 1px solid var(--line); }
+.tfo-code__pre { margin: 0; padding: 4px 14px 12px; overflow-x: auto; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.55; white-space: pre; tab-size: 2; }
+.tfl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.tfl:first-child { border-top: 0; }
+.tfl__t { flex: 1 1 12em; min-width: 0; font-size: 13px; }
+.tfo-pair .card__frames { grid-template-columns: minmax(0, 1fr) 280px; }
+.tfo-sv { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); max-height: 760px; overflow-y: auto; }
+.tfo-sv__in { position: relative; }
+.tfo-sv img { display: block; width: 100%; height: auto; max-width: 100%; }
+.tfo-sv .tfo-b { position: absolute; inset: 0 auto auto 0; width: 100%; clip-path: inset(0 calc(100% - var(--p, 50%)) 0 0); }
+.tfo-sv .tfo-bar { position: absolute; top: 0; bottom: 0; left: var(--p, 50%); width: 2px; margin-left: -1px; background: var(--warn); pointer-events: none; }
+.tfo-sv .sv__tag { position: sticky; float: left; margin: 6px; z-index: 2; }
+.tfo-sv .sv__tag--a { float: right; }
+.tfo-tags { position: absolute; inset: 0 0 auto; height: 0; z-index: 2; }
+.tfo-pair[data-mode="b"] .tfo-b { clip-path: none; } .tfo-pair[data-mode="a"] .tfo-b { display: none; }
+.tfo-pair:not([data-mode="s"]) .tfo-bar, .tfo-pair:not([data-mode="s"]) .sv__ctl input { display: none; }
+.tfo-pair:not([data-mode="s"]) .sv__tag { display: none; }
+@media (max-width: 980px) { .tfo-pair .card__frames { grid-template-columns: 1fr; } .tfo-pair .fr[data-dev="m"] .tfo-sv { width: 280px; max-width: 100%; } }
+</style>
+
+<header class="bar">
+  <div class="bar__in">
+    <h1><img src="favicon.png" alt="">Huaylotto 審視總覽</h1>
+    <nav class="seg" aria-label="分頁">
+      <a href="#" data-view="review" class="on" aria-current="page">畫面審視</a>
+      <a href="#changes" data-view="changes">修改紀錄</a>
+      <a href="#tfopt" data-view="tfopt">泰國快彩優化</a>
+      <a href="app.html#/" target="_blank" rel="noopener" id="opLink">網站操作模式 ↗</a>
+    </nav>
+    <span class="sp"></span>
+    <div class="seg seg--sm" role="group" aria-label="快速篩選" data-only="review">
+      <button type="button" data-qf="" class="on" aria-pressed="true">全部</button>
+      <button type="button" data-qf="chg" aria-pressed="false">有修改</button>
+      <button type="button" data-qf="new" aria-pressed="false">新增頁面</button>
+      <button type="button" data-qf="unread" aria-pressed="false">未交付</button>
+    </div>
+    <span class="unread-tag" id="uTotal" hidden></span>
+    <button type="button" class="btn btn--pri" data-dl hidden>下載 patch</button>
+    <label class="ctl" for="fQ" data-only="review">搜尋 <input id="fQ" type="search" placeholder="ID 或名稱"></label>
+  </div>
+</header>
+
+<div class="wrap" id="vReview">
+  <nav class="toc" id="toc" aria-label="目錄"></nav>
+  <main id="main">
+    <section class="sec" id="overview">
+      <h2>概要</h2>
+      <p class="lead">全站審視：網站原有頁面（首頁、各彩種投注頁、投注流程、注單、資訊頁、帳戶、登入）。每張卡片是截圖，有修改的頁面可以用滑桿對照修改前／後，按「全螢幕操作」可實際操作原型。資料都是本地模擬，不會真的下注。</p>
+      <div class="facts" id="facts"></div>
+    </section>
+    <section class="sec" id="screens">
+      <h2>畫面</h2>
+      <p class="lead">畫面捲到附近才會載入。部分畫面會自動操作（例如輸入號碼、開啟彈窗、送出），載入後幾秒才會出現該狀態；泰國快彩倒數換期的兩個畫面約 12 秒後才出現結果。</p>
+      <div class="cards" id="cards"></div>
+    </section>
+  </main>
+</div>
+
+<div class="chv" id="vChanges" hidden>
+  <section class="sec">
+    <h2>修改紀錄</h2>
+    <p class="lead">設計分支相對於工程師原始碼的所有修改，內容由 git 紀錄自動產生。每筆修改附上修改前／後截圖，截圖上的紅色編號對應下方檔案編號；點開檔案可以看到第幾行改了什麼。要合併時，下載 patch，用平常的 code review 流程審核即可。</p>
+    <div class="facts" id="chFacts"></div>
+    <div class="legend"><span class="sc sc-shared">全站共用</span><span class="sc sc-tf">泰國快彩專用</span><span class="sc sc-proto">原型專用・不在 patch</span></div>
+    <div class="note" id="chNote" style="border-left-color: var(--accent)"></div>
+  </section>
+  <section class="sec">
+    <h2>修改歷程（新到舊）</h2>
+    <div class="cards" id="chCommits"><div class="empty">載入中…</div></div>
+  </section>
+  <section class="sec">
+    <h2>全部變更檔案</h2>
+    <p class="lead">基準 → 設計分支的淨差異，共用檔案排最前面。</p>
+    <div class="tw"><table class="t-pend" id="chNet"></table></div>
+  </section>
+  <section class="sec">
+    <h2>原型模擬層（不需合併）</h2>
+    <p class="lead" id="chInfra"></p>
+  </section>
+</div>
+
+
+<div class="chv" id="vTfopt" hidden>
+  <section class="sec">
+    <h2>泰國快彩 UI 優化</h2>
+    <p class="lead">依 UI Designer 規則（設計 token、WCAG AA、44px 觸控、焦點、元件狀態、響應式）與原站設計系統（主色 #0099FF、8px 圓角、Neutral_04 邊框、原有按鈕樣式），檢視 staging 上泰國快彩新頁面後提出的 33 項調整。全部以 CSS／結構覆蓋實作，不改原站配色；工程師分支到位後再轉成 Vue 修改。</p>
+    <div class="facts" id="tfoFacts"></div>
+    <p style="margin-top:12px"><button type="button" class="btn btn--pri" data-tfodl hidden>下載 CSS／JS 覆蓋檔</button></p>
+  </section>
+  <section class="sec">
+    <h2>調整項目</h2>
+    <div class="tfo-items" id="tfoItems"><div class="empty">載入中…</div></div>
+  </section>
+  <section class="sec">
+    <h2>代表畫面對照</h2>
+    <p class="lead">每組同時列 PC（1440）與手機（393）。可切換「修改前／修改後／滑桿」；長頁面在框內捲動。修改後頁面較短是因為賠率卡預設收合（O6）。全部 131 張畫面的前後對照在設計畫布上。</p>
+    <div class="cards" id="tfoPairs"></div>
+  </section>
+</div>
+
+<div class="fs" id="fs" hidden role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+  <div class="fs__bar">
+    <b id="fsTitle" class="fs__title"></b>
+    <div class="seg seg--sm" id="fsDev" role="group" aria-label="裝置"><button type="button" data-fsdev="pc">PC</button><button type="button" data-fsdev="m">手機</button></div>
+    <div class="seg seg--sm seg--ver" id="fsVer" role="group" aria-label="版本"><button type="button" data-fsver="design">修改後</button><button type="button" data-fsver="base">修改前</button></div>
+    <span class="sp"></span>
+    <button type="button" class="btn btn--sm" data-fsreload>重新載入</button>
+    <button type="button" class="btn btn--sm" data-fsmax>瀏覽器全螢幕</button>
+    <button type="button" class="btn btn--sm btn--pri" data-fsclose>關閉 ✕</button>
+  </div>
+  <div class="fs__stage" id="fsStage"></div>
+</div>
+<script type="module">
+// 泰國快彩：修改前＝staging.iblotto.com 實際畫面重現，修改後＝UI 優化版（O1–O13）；全螢幕操作用本地模擬原型
+import { TF_STATUS, TF_SCREENS } from './review/tf-screens.js'
+const tfScreenHash = () => ''
+const TF_SINCE = Date.parse('2026-11-25T08:00:00Z')  // 泰國快彩 UI 優化加入審視總覽的時間
+const tfSrc = (sc, dev, base) => `review/tfproto/${dev}.html?ver=${base ? 'before' : 'after'}#${encodeURIComponent(JSON.stringify((sc.presets && (sc.presets[dev] || sc.presets.pc || sc.presets.m)) || {}))}`
+import { SITE_SCREENS } from './review/site-screens.js'
+const TF_PREFIX = '泰國快彩｜'
+const SCREENS = [...SITE_SCREENS.map((s) => ({ ...s, site: true })), ...TF_SCREENS.map((s) => ({ ...s, group: TF_PREFIX + s.group }))]
+const byId = (id) => SCREENS.find((x) => x.id === id)
+
+const $ = (s) => document.querySelector(s)
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const badge = (s, t) => `<span class="b b-${s}" title="${esc(TF_STATUS[s]?.label)}">${esc(t || TF_STATUS[s]?.short || s)}</span>`
+const MH = { 390: 844, 360: 780, 430: 932 }
+let mW = 390
+try { mW = Number(localStorage.getItem('tfr.mw')) || 390 } catch (e) {}
+
+// overview
+$('#facts').innerHTML = [[SITE_SCREENS.length, '全站原有頁面畫面'], [TF_SCREENS.length, '泰國快彩新頁面']].map(([n, l]) => `<div class="fact"><b>${n}</b><span>${l}</span></div>`).join('')
+const groups = [...new Set(SCREENS.map((s) => s.group))]
+
+// toc
+$('#toc').innerHTML =   groups.map((g, gi) => `${gi === 0 ? '<p class="toc__sec">全站原有頁面</p>' : g.startsWith(TF_PREFIX) && !groups[gi - 1].startsWith(TF_PREFIX) ? '<p class="toc__sec">泰國快彩（新功能）</p>' : ''}<details open><summary>${esc(g.replace(TF_PREFIX, ''))}<span class="ucount" data-ug="${esc(g)}" hidden></span></summary><ol>${SCREENS.filter((s) => s.group === g).map((s) => `<li><a href="#s-${s.id}" data-id="${s.id}"><span class="id">${s.id}</span><span>${esc(s.name)}${isNew(s) ? '<span class="newmark" aria-label="新增頁面">新</span>' : ''}</span></a></li>`).join('')}</ol></details>`).join('')
+
+// cards
+const PCW = 1440, PCH = 900
+$('#cards').innerHTML = groups.map((g, gi) => `${gi === 0 ? '<h2 class="sec-title" id="site">全站原有頁面</h2>' : g.startsWith(TF_PREFIX) && !groups[gi - 1].startsWith(TF_PREFIX) ? '<div class="sec-title sec-title--tf" id="tf"><h2>泰國快彩（新功能）</h2><label class="ctl" for="fStatus">依資料驗證狀態篩選 <select id="fStatus"><option value="">全部</option></select></label></div>' : ''}<h3 class="grp-title">${esc(g.replace(TF_PREFIX, ''))}</h3>` + SCREENS.filter((s) => s.group === g).map((s) => `
+  <article class="card" id="s-${s.id}" data-id="${s.id}" data-ver="design" data-mode="static" style="--p:50%" data-group="${esc(s.group)}" data-status="${s.status}">
+    <div class="card__head"><span class="card__id">${s.id}</span><span class="card__name">${esc(s.name)}</span>
+      <div class="chips">${s.site ? `<span class="chip">狀態 <b>${esc(s.state)}</b></span>` : `<span class="chip">玩法 <b class="th">${esc(s.play)}</b></span><span class="chip">模式 <b class="th">${esc(s.mode)}</b></span><span class="chip">狀態 <b>${esc(s.state)}</b></span>${badge(s.status)}`}</div>
+      <span class="unread-tag" data-u hidden>未交付修改</span><button type="button" class="okbtn" data-ok hidden aria-pressed="false" title="確認這個畫面的修改已處理，紅點會消失；再按一次可取消">確認已修改</button>${isNew(s) ? '<span class="newtag" title="新增頁面，沒有修改前版本">新增頁面</span>' : `<span class="newtag newtag--same" data-nochg hidden title="${s.single ? '彈窗本身沒有修改，只顯示修改後的背景' : '與修改前相同'}">${s.single ? '彈窗無修改' : '無修改'}</span>`}<button type="button" class="btn btn--sm btn--pri" data-fs>全螢幕操作 ⤢</button></div>
+    <ol class="card__notes" data-notes></ol>
+    <div class="card__frames">
+      ${s.devices.includes('pc') ? `<div class="fr" data-dev="pc"><div class="fr__cap"><span>PC 1440 × 900</span></div><div class="sv" data-sv></div></div>` : ''}
+      ${s.devices.includes('m') ? `<div class="fr" data-dev="m"><div class="fr__cap"><span>手機 390 × 844</span></div><div class="sv" data-sv></div></div>` : ''}
+    </div>
+    <details class="codes" data-codes hidden><summary><span data-codes-label>查看程式碼修改</span><span class="codes__hint">目前版本與原始碼的差異</span></summary><div class="codes__body" data-codes-body></div></details>
+    ${isNew(s) ? '' : '<div class="sv__ctl"><span>修改前</span><input type="range" min="0" max="100" value="50" data-svr aria-label="拖曳比較修改前與修改後"><span>修改後</span></div>'}
+    <div class="card__foot">${s.site ? `<div><b>路徑：</b><span class="mono">${esc(s.path)}</span></div><div><b>自動操作：</b>${s.actions.length ? `${s.actions.filter((a) => !a.wait).length} 步` : '無'}</div>` : `<div><b>來源：</b>${esc(s.source || '—')}</div><div><b>元件：</b>${esc((s.components || []).join('、') || '—')}</div>`}</div>
+  </article>`).join('')).join('')
+
+function layout() {
+  document.querySelectorAll('.card').forEach((card) => {
+    card.querySelectorAll('.fr').forEach((fr) => {
+      const vp = fr.querySelector('.vp'); if (!vp) return; const dev = fr.dataset.dev
+      const w = dev === 'pc' ? PCW : mW; const h = dev === 'pc' ? PCH : MH[mW]
+      let boxW
+      if (dev === 'pc') boxW = fr.clientWidth || 600
+      else boxW = Math.min(w * 0.72, Math.max(220, (card.clientWidth || 800) - 32))
+      const s = Math.min(1, boxW / w)
+      vp.style.width = `${Math.round(w * s)}px`; vp.style.height = `${Math.round(h * s)}px`
+      const f = vp.querySelector('iframe'); if (f) { f.style.width = `${w}px`; f.style.height = `${h}px`; f.style.transform = `scale(${s})` }
+      if (card.dataset.mode === 'live' && fr.querySelector('.mcap')) fr.querySelector('.mcap').textContent = `手機 ${mW} × ${MH[mW]}`
+    })
+  })
+}
+const queue = []; let active = 0
+function load(fr) {
+  const card = fr.closest('.card'); const sc = byId(card.dataset.id)
+  const vp = fr.querySelector('.vp'); vp.querySelector('iframe')?.remove(); vp.querySelector('.ph--new')?.remove()
+  const hash = sc.site ? `#${sc.path}` : tfScreenHash(sc), base = card.dataset.ver === 'base'
+  const open = fr.querySelector('[data-open]')
+  if (base && !sc.site && isNewScreen(hash)) {
+    vp.querySelector('.ph')?.remove()
+    vp.insertAdjacentHTML('beforeend', '<div class="ph ph--new">修改前沒有這個畫面<br>泰國快彩是這次新增的功能</div>')
+    if (open) open.removeAttribute('href'); layout(); setTimeout(pump, 0); return
+  }
+  const f = document.createElement('iframe'); f.title = `${sc.id} ${sc.name} ${fr.dataset.dev} ${base ? '修改前' : '修改後'}`; f.loading = 'eager'
+  f.src = sc.tf ? tfSrc(sc, fr.dataset.dev, base) : `${base ? 'base/' : ''}app.html${hash}`
+  f.addEventListener('load', () => {
+    vp.querySelector('.ph')?.remove(); active--; setTimeout(pump, 400)
+    const acts = sc.site && ((fr.dataset.dev === 'm' && sc.mActions) || sc.actions)
+    if (acts && acts.length) replay(f, acts)
+  }, { once: true })
+  vp.appendChild(f); active++
+  if (open) open.href = f.src
+  layout()
+}
+// replays a site screen's steps inside its preview frame (same origin), identically for both versions
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function replay(f, acts) {
+  await sleep(2200)
+  for (const a of acts) {
+    if (!f.isConnected) return
+    if (a.wait) { await sleep(a.wait); continue }
+    await sleep(a.delay ?? 350)
+    try {
+      const w = f.contentWindow, d = f.contentDocument, vis = (e) => e.offsetWidth || e.offsetHeight || e.getClientRects().length
+      const els = [...d.querySelectorAll(a.sel)].filter(vis)
+      const el = a.text ? els.reverse().find((e) => e.textContent.trim() === a.text) : els[a.nth || 0]
+      el?.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, view: w }))
+    } catch (e) { return }
+  }
+}
+function pump() { while (active < 3 && queue.length) load(queue.shift()) }
+// static screenshots: one sprite per screen (row 0 = after, row 1 = before; col 0 = PC, col 1 = phone)
+const REG = (dev, row) => (dev === 'pc' ? { x: 0, y: row * 900, w: 1440, h: 900 } : { x: 1440, y: row * 900, w: 390, h: 844 })
+const spriteImg = (c, dev, row) => { const r = REG(dev, row); return `<img class="sv__img" decoding="async" data-src="${esc(c.url)}" alt="" style="width:${1830 / r.w * 100}%;left:${-r.x / r.w * 100}%;top:${-r.y / r.h * 100}%">` }
+let CARDS = {}
+Promise.all([fetch('review/cards.json').then((r) => r.json()), fetch('review/tf-cards.json').then((r) => r.json()).catch(() => ({}))]).then(([d, t]) => { CARDS = { ...d, ...t }; for (const c of Object.values(CARDS)) if (!c.url && c.file && location.hostname === 'localhost') c.url = `_cards/${c.file}`; paintStatic(); paintUnread() }).catch(() => paintStatic())
+const unchanged = (sc) => !!sc.single || (!sc.tf && !isNew(sc) && CHANGED && !CHANGED.has(sc.id))
+function paintStatic() {
+  document.querySelectorAll('.card').forEach((card) => {
+    const sc = byId(card.dataset.id), c = CARDS[sc.id], same = unchanged(sc)
+    card.querySelector('[data-nochg]') && (card.querySelector('[data-nochg]').hidden = !same)
+    const ctl = card.querySelector('.sv__ctl'); if (ctl) ctl.hidden = same
+    card.querySelectorAll('.fr').forEach((fr) => {
+      const sv = fr.querySelector('[data-sv]'), dev = fr.dataset.dev, r = REG(dev, 0)
+      sv.style.aspectRatio = `${r.w} / ${r.h}`
+      if (!c || !c.url) { sv.innerHTML = '<div class="sv__none">截圖尚未產生，請按「操作此畫面」</div>'; sv.style.aspectRatio = ''; return }
+      sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', `${sc.id} ${sc.name} ${dev === 'pc' ? 'PC' : '手機'}截圖`)
+      sv.innerHTML = spriteImg(c, dev, 0) + (c.rows > 1 && !same ? `<div class="sv__b">${spriteImg(c, dev, 1)}</div><span class="sv__bar"></span><span class="sv__tag sv__tag--b">修改前</span><span class="sv__tag sv__tag--a">修改後</span>` : '')
+    })
+  })
+  document.querySelectorAll('.card').forEach((c) => { svIO.unobserve(c); svIO.observe(c) })
+}
+// load sprites only for cards near the viewport (native loading="lazy" misses absolutely positioned, clipped images)
+const svIO = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; e.target.querySelectorAll('img[data-src]').forEach((im) => { im.src = im.dataset.src; im.removeAttribute('data-src') }) }), { rootMargin: '1200px 0px' })
+document.querySelectorAll('.card').forEach((c) => svIO.observe(c))
+document.addEventListener('input', (e) => { if (e.target.matches('[data-svr]')) e.target.closest('.card').style.setProperty('--p', `${100 - e.target.value}%`) })
+// full-screen operation: one live prototype filling the viewport (PC = real viewport width, phone = 390×844 scaled to fit)
+const FS = { sc: null, dev: 'pc', ver: 'design' }
+function openFS(sc) {
+  FS.sc = sc; FS.dev = sc.devices.includes('pc') ? 'pc' : 'm'; FS.ver = 'design'
+  $('#fsTitle').textContent = `${sc.id}　${sc.name}`
+  $('#fsVer').hidden = isNew(sc) || unchanged(sc)
+  $('#fsDev').hidden = sc.devices.length < 2
+  $('#fs').hidden = false; document.documentElement.style.overflow = 'hidden'
+  fsLoad(); $('#fs [data-fsclose]').focus()
+}
+function closeFS() { $('#fs').hidden = true; $('#fsStage').innerHTML = ''; document.documentElement.style.overflow = ''; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); FS.sc && document.getElementById(`s-${FS.sc.id}`)?.querySelector('[data-fs]')?.focus() }
+function fsLoad() {
+  const sc = FS.sc, base = FS.ver === 'base', hash = sc.site ? `#${sc.path}` : tfScreenHash(sc)
+  pressed($('#fsDev'), 'data-fsdev', FS.dev); pressed($('#fsVer'), 'data-fsver', FS.ver)
+  const st = $('#fsStage'); st.dataset.dev = FS.dev; st.innerHTML = '<div class="fs__wait">載入中…</div>'
+  const f = document.createElement('iframe'); f.title = `${sc.id} ${sc.name}（${base ? '修改前' : '修改後'}）`
+  f.src = sc.tf ? tfSrc(sc, FS.dev, base) : `${base ? 'base/' : ''}app.html${hash}`
+  f.addEventListener('load', () => { st.querySelector('.fs__wait')?.remove(); const acts = sc.site && ((FS.dev === 'm' && sc.mActions) || sc.actions); if (acts && acts.length) replay(f, acts) }, { once: true })
+  st.appendChild(f); fsFit()
+}
+function fsFit() {
+  const st = $('#fsStage'), f = st.querySelector('iframe'); if (!f) return
+  if (FS.dev === 'pc') { f.style.cssText = 'width:100%;height:100%'; return }
+  const s = Math.min(1, (st.clientHeight - 24) / 844, (st.clientWidth - 24) / 390)
+  f.style.cssText = `width:390px;height:844px;transform:scale(${s});transform-origin:top center;margin-top:12px`
+}
+addEventListener('resize', () => { if (!$('#fs').hidden) fsFit() })
+document.addEventListener('click', (e) => {
+  const o = e.target.closest('[data-fs]'); if (o) return openFS(byId(o.closest('.card').dataset.id))
+  if (e.target.closest('[data-fsclose]')) return closeFS()
+  if (e.target.closest('[data-fsreload]')) return fsLoad()
+  const d = e.target.closest('[data-fsdev]'); if (d) { FS.dev = d.dataset.fsdev; return fsLoad() }
+  const v = e.target.closest('[data-fsver]'); if (v) { FS.ver = v.dataset.fsver; return fsLoad() }
+  if (e.target.closest('[data-fsmax]')) $('#fs').requestFullscreen?.().catch(() => toast('這個檢視不支援瀏覽器全螢幕，已經是頁面內全螢幕'))
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#fs').hidden && !document.fullscreenElement) closeFS() })
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-reload]'); if (b) load(b.closest('.fr')) })
+
+// version switch: 修改後 = design branch build (app.html), 修改前 = baseline build (base/app.html)
+function isNewScreen(hash) { return /THAI_FAST|prototype\//.test(hash) }
+function isNew(sc) { return !!sc && !sc.site && isNewScreen(tfScreenHash(sc)) }
+const pressed = (root, attr, v) => root.querySelectorAll(`[${attr}]`).forEach((x) => { const on = x.getAttribute(attr) === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)) })
+function setCardVer(card, v) {
+  if (card.dataset.ver === v || isNew(byId(card.dataset.id))) return
+  card.dataset.ver = v; pressed(card, 'data-ver', v)
+  if (card.dataset.mode === 'live') card.querySelectorAll('.fr').forEach((fr) => { if (fr.querySelector('iframe, .ph--new')) load(fr) })
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ver]'); if (b) return setCardVer(b.closest('.card'), b.dataset.ver)
+})
+addEventListener('resize', layout); layout()
+
+// filters
+let QF = ''
+function filter() {
+  const st = $('#fStatus')?.value, q = $('#fQ').value.trim().toLowerCase()
+  document.querySelectorAll('.card').forEach((c) => {
+    const sc = byId(c.dataset.id)
+    const qf = !QF || (QF === 'new' && isNew(sc)) || (QF === 'chg' && (sc.tf || (!isNew(sc) && CHANGED && CHANGED.has(sc.id)))) || (QF === 'unread' && !c.querySelector('[data-u]').hidden)
+    c.hidden = !qf || (st && (sc.site || sc.status !== st)) || (q && !(`${sc.id} ${sc.name} ${sc.play || ''} ${sc.state || ''}`.toLowerCase().includes(q)))
+  })
+  document.querySelectorAll('.sec-title').forEach((h) => { const tf = h.id === 'tf'; h.hidden = ![...document.querySelectorAll('.card')].some((c) => !c.hidden && !!byId(c.dataset.id).site !== tf) })
+  document.querySelectorAll('.grp-title').forEach((h) => { let n = h.nextElementSibling, any = false; while (n && n.classList.contains('card')) { if (!n.hidden) any = true; n = n.nextElementSibling } h.hidden = !any })
+}
+$('#fQ').addEventListener('input', filter)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-qf]'); if (!b) return
+  QF = b.dataset.qf; pressed(b.parentElement, 'data-qf', QF); filter()
+})
+
+// toc highlight + initial hash
+const tocLinks = new Map([...document.querySelectorAll('.toc a[data-id]')].map((a) => [a.dataset.id, a]))
+const hi = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { tocLinks.forEach((a) => a.classList.remove('cur')); tocLinks.get(e.target.dataset.id)?.classList.add('cur') } }), { rootMargin: '-40% 0px -55% 0px' })
+document.querySelectorAll('.card').forEach((c) => hi.observe(c))
+
+// views: #changes shows the change log; anything else is the screen review
+const toast = (msg) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200) }
+let changes = null, rendered = false
+// 泰國快彩優化 view
+let tfo = null
+const tfCode = (c) => { const ks = ['css', 'js', 'vue', 'svg'].filter((k) => c && c[k]); if (!ks.length) return ''
+  const name = { css: 'tf-optimize.css', js: 'tf-optimize.js', vue: '轉成 Vue 時', svg: 'SVG（替換 sprite symbol）' }
+  return `<details class="codes tfo-code" data-tfocode><summary><span>查看程式碼</span><span class="codes__hint">${ks.map((k) => name[k]).join('・')}</span></summary><div class="codes__body">${ks.map((k) => `<div class="tfo-code__f"><div class="files__h">${name[k]}</div><pre class="tfo-code__pre"><code>${esc(c[k])}</code></pre></div>`).join('')}</div></details>` }
+async function renderTfopt() {
+  if (tfo) return
+  try { tfo = await (await fetch('review/tfopt/tfopt.json')).json() } catch (e) { $('#tfoItems').innerHTML = '<div class="empty">資料載入失敗</div>'; return }
+  const I = Object.fromEntries(tfo.items.map((i) => [i.id, i]))
+  const pcA = tfo.pairs.reduce((n, p) => n + p.pc.b.h, 0), pcB = tfo.pairs.reduce((n, p) => n + p.pc.a.h, 0)
+  const mA = tfo.pairs.reduce((n, p) => n + p.m.b.h, 0), mB = tfo.pairs.reduce((n, p) => n + p.m.a.h, 0)
+  $('#tfoFacts').innerHTML = [[tfo.items.length, '調整項目'], [131, '重拍畫面（PC 66・手機 65）'], [tfo.pairs.length, '代表畫面組'], [`−${Math.round((1 - mB / mA) * 100)}%`, '代表畫面手機頁長'], [`−${Math.round((1 - pcB / pcA) * 100)}%`, '代表畫面 PC 頁長']].map(([b, t]) => `<div class="fact"><b>${b}</b><span>${t}</span></div>`).join('')
+  $('#tfoItems').innerHTML = tfo.items.map((i) => `<article class="tfo-item" id="tfo-${i.id}"><h3><span class="card__id">${i.id}</span>${esc(i.title)}</h3><dl><dt>問題</dt><dd>${esc(i.problem)}</dd><dt>依據</dt><dd>${esc(i.basis)}</dd><dt>調整</dt><dd>${esc(i.change)}</dd></dl><div class="files">${esc(i.files)}</div>${i.img ? `<img class="tfo-img" src="${i.img.u}" width="${i.img.w}" height="${i.img.h}" alt="${esc(i.img.alt)}" loading="lazy">` : ''}${tfCode(i.code)}</article>`).join('')
+  const frame = (d, cap, x) => `<div class="fr" data-dev="${d}"><div class="fr__cap"><span>${cap}</span><span class="mono">${x.id}</span></div><div class="tfo-sv"><div class="tfo-tags"><span class="sv__tag sv__tag--b">修改前</span><span class="sv__tag sv__tag--a">修改後</span></div><div class="tfo-sv__in"><img loading="lazy" src="${x.a.u}" width="${x.a.w}" height="${x.a.h}" alt="${x.id} 修改後"><div class="tfo-b" style="height:${x.b.h / x.b.w * 100}cqw"><img loading="lazy" src="${x.b.u}" width="${x.b.w}" height="${x.b.h}" alt="${x.id} 修改前"></div><span class="tfo-bar"></span></div></div></div>`
+  $('#tfoPairs').innerHTML = tfo.pairs.map((p) => `<article class="card tfo-pair" data-mode="s" style="--p:50%"><div class="card__head"><span class="card__id">${p.id}</span><b>${esc(p.title)}</b>${p.items.map((i) => `<a class="chip" href="#tfopt" data-tfoi="${i}" title="${esc(I[i]?.title || '')}"><b>${i}</b></a>`).join('')}<span class="sp" style="flex:1"></span><div class="seg seg--sm" role="group" aria-label="對照方式"><button type="button" data-tfom="b" aria-pressed="false">修改前</button><button type="button" data-tfom="a" aria-pressed="false">修改後</button><button type="button" data-tfom="s" class="on" aria-pressed="true">滑桿</button></div></div><div class="card__frames">${frame('pc', 'PC 1440', p.pc)}${frame('m', '手機 393', p.m)}</div><div class="sv__ctl"><span>修改前</span><input type="range" min="0" max="100" value="50" data-tfor aria-label="拖曳比較修改前與修改後"><span>修改後</span></div></article>`).join('')
+  fixTfoHeights()
+}
+// before image sits on top of after; container height = taller of the two
+function fixTfoHeights() { document.querySelectorAll('#tfoPairs .tfo-sv__in').forEach((w) => { const [a, b] = w.querySelectorAll('img'); const r = Math.max(a.height / a.width, b.height / b.width) || 1; w.style.aspectRatio = `1 / ${r}`; w.querySelector('.tfo-b').style.height = (b.height / b.width / r * 100) + '%' }) }
+document.addEventListener('input', (e) => { if (e.target.matches('[data-tfor]')) e.target.closest('.tfo-pair').style.setProperty('--p', `${100 - e.target.value}%`) })
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-tfom]')
+  if (m) { const c = m.closest('.tfo-pair'); c.dataset.mode = m.dataset.tfom; c.querySelectorAll('[data-tfom]').forEach((b) => { const on = b === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }); return }
+  const i = e.target.closest('[data-tfoi]')
+  if (i) { e.preventDefault(); const id = 'tfo-' + i.dataset.tfoi, open = !!i.closest('.card[data-id^="TF-"]')
+    if (location.hash !== '#tfopt') location.hash = '#tfopt'
+    let n = 0; const go = () => { const el = document.getElementById(id); if (!el) { if (n++ < 40) setTimeout(go, 100); return }
+      if (open) { const c = el.querySelector('[data-tfocode]'); if (c) c.open = true }
+      el.scrollIntoView({ block: open ? 'start' : 'center' }); el.style.outline = '2px solid var(--accent)'; setTimeout(() => (el.style.outline = ''), 1600) }
+    go() }
+})
+
+function route() {
+  const to = location.hash === '#tfopt'
+  const ch = !to && (location.hash === '#changes' || location.hash.startsWith('#c-'))
+  $('#vReview').hidden = ch || to; $('#vChanges').hidden = !ch; $('#vTfopt').hidden = !to
+  document.querySelectorAll('[data-only="review"]').forEach((x) => { x.hidden = ch || to })
+  const cur = to ? 'tfopt' : ch ? 'changes' : 'review'
+  document.querySelectorAll('[data-view]').forEach((a) => { const on = a.dataset.view === cur; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') })
+  if (to) { renderTfopt(); scrollTo(0, 0); return }
+  if (ch && !rendered) renderChanges()
+  if (location.hash.startsWith('#c-')) {
+    const id = location.hash.slice(1)
+    const go = () => {
+      let el = document.getElementById(id)
+      if (!el) { F = { ...F0, types: ['修改', '新增功能', '原型'] }; saveF(); $('#chf')?.remove(); renderCommits(); el = document.getElementById(id) }
+      if (!el) return false
+      const m = el.closest('details.month'); if (m) m.open = true
+      el.open = true
+      el.scrollIntoView(); el.style.outline = '2px solid var(--accent)'; setTimeout(() => (el.style.outline = ''), 1600); return true
+    }
+    changesP.then(() => setTimeout(() => go(), 60))
+  } else if (ch) scrollTo(0, 0)
+  else if (location.hash.startsWith('#s-') || location.hash === '#tf') setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50)
+}
+addEventListener('hashchange', route)
+document.querySelector('[data-view="review"]').addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname + location.search); route() })
+
+const SC = { shared: ['sc-shared', '全站共用'], tf: ['sc-tf', '泰國快彩專用'], proto: ['sc-proto', '原型專用・不在 patch'] }
+const ST = { A: '新增', M: '修改', D: '刪除', R: '更名' }
+const scTag = (s) => `<span class="sc ${SC[s][0]}">${SC[s][1]}</span>`
+const stat = (f) => f.binary ? '二進位' : `<span class="a">+${f.add}</span> <span class="d">−${f.del}</span>`
+const fdate = (d) => new Date(d).toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short' })
+const changesP = fetch('review/changes.json').then((r) => r.json()).then((d) => { changes = d; paintUnread(); paintNotes(); return d }).catch(() => null)
+// per-screen "這裡改了什麼" (numbers match the red markers on the screenshots)
+let CHANGED = null  // existing screens that differ from the baseline (from the change log)
+let ND = null
+fetch('review/netdiff.json').then((r) => r.json()).then((d) => { ND = d; paintCodes() }).catch(() => {})
+const tfItems = (sc) => [...new Set(sc.devices.flatMap((v) => (sc.items || {})[v] || []))].sort((a, b) => a.slice(1) - b.slice(1))
+let tfMetaP = null
+const tfMeta = () => (tfMetaP = tfMetaP || fetch('review/tfopt/tfopt.json').then((r) => r.json()).then((d) => Object.fromEntries(d.items.map((i) => [i.id, i]))))
+function paintCodes() {
+  if (!ND || !CHANGED) return
+  document.querySelectorAll('.card').forEach((card) => {
+    const sc = byId(card.dataset.id), el = card.querySelector('[data-codes]')
+    if (sc.tf) { const n = tfItems(sc).length; el.hidden = !n; if (!n) return
+      card.querySelector('[data-codes-label]').textContent = `查看程式碼修改（${n} 項）`
+      card.querySelector('.codes__hint').textContent = sc.single ? '彈窗本身沒有修改，以下是背景頁面套用的優化項目' : '這個畫面套用的優化項目，點編號看程式碼'
+      return }
+    const fl = ND.screens[sc.id] || []
+    const show = fl.length && !unchanged(sc)
+    el.hidden = !show; if (!show) return
+    card.querySelector('[data-codes-label]').textContent = `查看程式碼修改（${fl.length} 個檔案）`
+  })
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.matches?.('details[data-codes]') || !d.open || d.dataset.ready) return
+  d.dataset.ready = '1'
+  const sc = byId(d.closest('.card').dataset.id)
+  if (sc.tf) { tfMeta().then((I) => { d.querySelector('[data-codes-body]').innerHTML = tfItems(sc).map((i) => { const x = I[i] || {}, c = x.code || {}
+    const devs = sc.devices.filter((v) => sc.items[v].includes(i)), only = devs.length < sc.devices.length ? `<span class="chip">${devs.map((v) => (v === 'pc' ? 'PC' : '手機')).join('、')}</span>` : ''
+    return `<div class="fl tfl"><a class="chip" href="#tfopt" data-tfoi="${i}"><b>${i}</b></a><span class="tfl__t">${esc(x.title || '')}</span><span class="fl__tags">${only}${['css', 'js', 'vue'].filter((k) => c[k]).map((k) => `<span class="fl__stat">${k === 'vue' ? 'Vue' : k === 'css' ? 'tf-optimize.css' : 'tf-optimize.js'}</span>`).join('')}</span></div>` }).join('') }); return }
+  const fl = ND.screens[sc.id] || []
+  d.querySelector('[data-codes-body]').innerHTML = fl.map((p) => { const f = ND.files[p]
+    return `<details class="fl" data-nd="${esc(p)}"><summary><span class="fl__no"></span><span class="fl__path">${esc(p)}</span><span class="fl__tags">${scTag(f.scope)}<span class="fl__stat">${ST[f.status] || f.status} ${stat(f)}</span><span class="fl__commits">修改於 ${f.commits.map((c) => `<a class="cchip" href="#c-${esc(c)}" title="在修改紀錄中查看 ${esc(c)}">${esc(c)}</a>`).join('')}</span></span>${f.note ? `<span class="fl__note">${esc(f.note)}</span>` : ''}</summary></details>` }).join('')
+}, true)
+function paintNotes() {
+  CHANGED = new Set()
+  const live = (c) => !c.revoked && !(c.revokes || []).length  // a revoked change and its revocation cancel out
+  changes.commits.filter((c) => c.type !== '原型' && live(c)).forEach((c) => {
+    (c.screens || []).forEach((x) => (x === 'TF' ? TF_SCREENS.forEach((t) => CHANGED.add(t.id)) : x === 'ALL' ? SCREENS.forEach((t) => CHANGED.add(t.id)) : CHANGED.add(x)))
+    ;(c.notes || []).forEach((n) => n.ids.forEach((id) => CHANGED.add(id)))
+  })
+  paintStatic(); paintCodes(); if (QF) filter()
+  const by = {}
+  ;[...changes.commits].reverse().filter(live).forEach((c) => (c.notes || []).forEach((n) => n.ids.forEach((id) => (by[id] = by[id] || []).push(n))))
+  document.querySelectorAll('.card').forEach((card) => {
+    const ns = by[card.dataset.id] || []
+    card.querySelector('[data-notes]').innerHTML = ns.map((n, i) => `<li>${n.sel ? `<span class="mk">${i + 1}</span>` : '<span class="mk" style="background:var(--muted)">•</span>'}<b>這裡改了什麼：</b><span>${esc(n.text)}</span></li>`).join('')
+  })
+}
+async function renderChanges() {
+  const d = await changesP
+  if (!d) { $('#chCommits').innerHTML = '<div class="empty">修改紀錄載入失敗，請重新整理。</div>'; return }
+  rendered = true
+  const n = (s) => d.net.filter((f) => f.scope === s).length
+  $('#chFacts').innerHTML = [[d.commits.length, '筆修改'], [d.net.length, '個檔案有變動'], [n('shared'), '全站共用檔案'], [n('tf'), '泰國快彩專用'], [n('proto'), '原型專用（不在 patch）']]
+    .map(([v, l]) => `<div class="fact"><b>${v}</b><span>${l}</span></div>`).join('')
+  $('#chNote').innerHTML = `<b>分支：</b><span class="mono">${esc(d.branch)}</span>（${esc(d.head)}）　<b>基準：</b>工程師原始碼 ${esc(d.base)}（${esc(d.baseHash)}）<br><span id="handoffInfo">尚未交付過 patch。</span><br>patch 已驗證可套用到基準並以正式模式打包成功。標成「全站共用」的檔案會影響其他彩種，請優先確認。`
+  renderCommits()
+  $('#chNet').innerHTML = `<thead><tr><th>檔案</th><th>變動</th><th>範圍</th><th>說明</th></tr></thead><tbody>` +
+    d.net.map((f) => `<tr><td class="mono">${esc(f.path)}</td><td class="fl__stat">${ST[f.status] || f.status} ${stat(f)}</td><td>${scTag(f.scope)}</td><td>${esc(f.note)}</td></tr>`).join('') + '</tbody>'
+  paintUnread()
+  $('#chInfra').innerHTML = `${esc(d.infra.body || d.infra.subject)}<br>相關檔案：${d.infra.files.map((x) => `<span class="mono">${esc(x)}</span>`).join('、')}`
+}
+// ── change cards: before/after shots with numbered markers ↔ numbered files ↔ line-numbered diff ──
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩'
+const no = (n) => CIRC[n - 1] || `(${n})`
+const TYPE = { '新增功能': ['ty-new', '新增功能'], '修改': ['ty-mod', '修改'], '原型': ['ty-proto', '原型專用'] }
+const shotSrc = (url, file) => url || (file ? `_shots/${file}` : '')
+const scName = (id) => { const sc = byId(id); return sc ? sc.name : '' }
+function shotHTML(c, it) {
+  const open = `<a href="#s-${esc(it.screen)}" class="shot__open">在總覽中開啟 ↗</a>`
+  const cap = `<span class="card__id">${esc(it.screen)}</span><span>${esc(scName(it.screen))}</span>`
+  if (it.kind === 'rep') return `<figure class="thumb"><img loading="lazy" src="${esc(shotSrc(it.after, it.afterFile))}" alt="${esc(it.screen)} ${esc(scName(it.screen))} 畫面"><figcaption><span class="card__id">${esc(it.screen)}</span><span>${esc(scName(it.screen))}</span>${open}</figcaption></figure>`
+  const b = shotSrc(it.before, it.beforeFile), a = shotSrc(it.after, it.afterFile)
+  return `<div class="shot" data-mode="side">
+    <div class="shot__bar"><div class="shot__cap">${cap}</div>
+      <div class="seg seg--sm" role="group" aria-label="對照方式"><button type="button" class="on" aria-pressed="true" data-sm="side">並排</button><button type="button" aria-pressed="false" data-sm="slide">滑桿</button></div>${open}</div>
+    <div class="shot__side"><figure><figcaption>修改前</figcaption><img loading="lazy" src="${esc(b)}" alt="修改前"></figure><figure><figcaption>修改後</figcaption><img loading="lazy" src="${esc(a)}" alt="修改後"></figure></div>
+    <div class="shot__slide" hidden><div class="cmp" style="--p:50%"><img loading="lazy" src="${esc(a)}" alt="修改後"><img loading="lazy" class="cmp__b" src="${esc(b)}" alt="修改前"><span class="cmp__l">修改前</span><span class="cmp__r">修改後</span><span class="cmp__bar"></span></div>
+      <input type="range" min="0" max="100" value="50" class="cmp__range" aria-label="拖曳比較修改前與修改後"></div>
+    <ol class="marks">${it.marks.map((m) => `<li><span class="mk">${m.n}</span><span>${esc(m.label)}</span><span class="mono" style="color:var(--muted)">→ 檔案 ${no(m.n)}</span></li>`).join('')}</ol>
+  </div>`
+}
+// ── change log: filter bar · month groups · hand-off milestones ──
+const F0 = { range: 'all', from: '', to: '', q: '', types: ['修改', '新增功能'] }
+let F = { ...F0 }
+try { F = { ...F0, ...JSON.parse(localStorage.getItem('tfr.chf') || '{}') } } catch (e) {}
+const saveF = () => { try { localStorage.setItem('tfr.chf', JSON.stringify(F)) } catch (e) {} }
+let handoffs = []  // [{n, head, at, by, name}] oldest → newest
+function commitCard(c) {
+  const d = changes
+    const ci = d.commits.indexOf(c), ty = TYPE[c.type] || TYPE['修改']
+    const files = [...c.files].sort((x, y) => ((c.fileNo.indexOf(x.path) + 1 || 99) - (c.fileNo.indexOf(y.path) + 1 || 99)))
+    const pairs = c.shots.filter((x) => x.kind === 'pair'), reps = c.shots.filter((x) => x.kind === 'rep')
+    const shots = c.type === '原型' ? '' : (pairs.length || reps.length)
+      ? `${pairs.map((it) => shotHTML(c, it)).join('')}${reps.length ? `<div class="thumbs__h">代表畫面（新增功能，修改前沒有這些畫面）</div><div class="thumbs">${reps.map((it) => shotHTML(c, it)).join('')}</div>` : ''}`
+      : '<div class="noshot">此修改沒有畫面變動</div>'
+    const aff = (c.screens || []).filter((x) => x !== 'TF'), tf = (c.screens || []).includes('TF')
+    const affects = c.type === '原型' || !(aff.length || tf) ? '' : `<div class="affects">影響畫面：${tf ? '<a href="#tf">泰國快彩全部畫面</a>' : ''}${aff.map((x) => `<a href="#s-${esc(x)}" title="${esc(scName(x))}">${esc(x)}</a>`).join('')}</div>`
+  return `<details class="commit" id="c-${esc(c.id)}" data-type="${esc(c.type)}">
+    <summary class="commit__sum"><span class="commit__chev" aria-hidden="true"></span><span class="card__id">${esc(c.id)}</span><span class="commit__subj">${esc(c.subject)}</span><span class="ty ${ty[0]}">${ty[1]}</span>${c.revoked ? '<span class="ty ty-rev">已撤銷</span>' : ''}${(c.revokes || []).map((r) => `<a class="cchip" href="#c-${esc(r)}">撤銷 ${esc(r)}</a>`).join('')}<span class="unread-tag" data-uc="${esc(c.hash)}" hidden>未交付</span>
+      <span class="commit__meta">${esc(fdate(c.date))} · ${c.files.length} 個檔案</span>${c.reason ? `<span class="commit__why">${esc(c.reason)}</span>` : ''}</summary>
+    <div class="commit__head"><span class="commit__meta"><span class="mono">${esc(c.hash)}</span></span>
+      ${c.reason ? `<p class="commit__body"><b>原因：</b>${esc(c.reason)}</p>` : ''}${c.scope ? `<p class="commit__body"><b>範圍：</b>${esc(c.scope)}</p>` : ''}${c.note ? `<p class="commit__body">${esc(c.note)}</p>` : ''}${affects}</div>
+    ${shots ? `<div class="commit__shots">${shots}</div>` : ''}
+    <div class="commit__files"><div class="files__h">修改的檔案（點開看第幾行改了什麼）</div>${files.map((f) => { const n = c.fileNo.indexOf(f.path) + 1, fi = c.files.indexOf(f)
+      return `<details class="fl" data-c="${ci}" data-f="${fi}"><summary><span class="fl__no">${n ? no(n) : ''}</span><span class="fl__path">${esc(f.path)}</span><span class="fl__tags">${scTag(f.scope)}<span class="fl__stat">${ST[f.status] || f.status} ${stat(f)}</span></span>${f.note ? `<span class="fl__note">${esc(f.note)}</span>` : ''}</summary></details>` }).join('')}</div>
+  </details>`
+}
+function renderCommits() {
+  const d = changes
+  if (!$('#chf')) {
+    $('#chCommits').innerHTML = `<div class="chf" id="chf">
+      <label class="ctl" for="fRange">時間 <select id="fRange"><option value="all">全部</option><option value="handoff">上次交付後</option><option value="30">近 30 天</option><option value="90">近 3 個月</option><option value="custom">自訂…</option></select></label>
+      <span class="chf__dates" id="fDates" hidden><input type="date" id="fFrom" aria-label="起始日期"> – <input type="date" id="fTo" aria-label="結束日期"></span>
+      <label class="ctl" for="fKey">搜尋 <input id="fKey" type="search" placeholder="名稱、原因、檔案、畫面編號"></label>
+      <span class="ctl" role="group" aria-label="類型">${['修改', '新增功能', '原型'].map((t) => `<label class="chf__ty"><input type="checkbox" data-fty="${t}"> ${t === '原型' ? '原型專用' : t}</label>`).join('')}</span>
+      <button type="button" class="btn btn--sm" id="fReset">清除篩選</button>
+      <span class="chf__fold"><button type="button" class="btn btn--sm" data-fold="1">全部展開</button><button type="button" class="btn btn--sm" data-fold="0">全部收合</button></span>
+      <span class="chf__count" id="fCount" aria-live="polite"></span>
+    </div><div id="chList"></div>`
+    $('#fRange').value = F.range; $('#fFrom').value = F.from; $('#fTo').value = F.to; $('#fKey').value = F.q
+    document.querySelectorAll('[data-fty]').forEach((x) => { x.checked = F.types.includes(x.dataset.fty) })
+  }
+  $('#fDates').hidden = F.range !== 'custom'
+  $('#fRange').querySelector('[value="handoff"]').disabled = !handoffs.length
+  const last = handoffs[handoffs.length - 1], now = Date.now()
+  const after = last ? d.commits.slice(0, Math.max(0, d.commits.findIndex((c) => c.hash === last.head))).map((c) => c.id) : null
+  const q = F.q.trim().toLowerCase()
+  const list = d.commits.filter((c) => {
+    if (!F.types.includes(c.type)) return false
+    const t = new Date(c.date).getTime()
+    if (F.range === '30' && t < now - 30 * 864e5) return false
+    if (F.range === '90' && t < now - 91 * 864e5) return false
+    if (F.range === 'handoff' && after && !after.includes(c.id)) return false
+    if (F.range === 'custom' && ((F.from && t < new Date(F.from + 'T00:00').getTime()) || (F.to && t > new Date(F.to + 'T23:59:59').getTime()))) return false
+    if (q && ![c.id, c.subject, c.reason, c.scope, c.note, ...(c.screens || []), ...c.files.map((f) => f.path)].join(' ').toLowerCase().includes(q)) return false
+    return true
+  })
+  $('#fCount').textContent = `顯示 ${list.length} / ${d.commits.length} 筆`
+  const filtered = F.range !== 'all' || q || F.types.length !== 2 || !F.types.includes('修改') || !F.types.includes('新增功能')
+  const marks = {}  // commit hash → hand-off whose delivery includes this commit and everything older
+  handoffs.forEach((h) => { marks[h.head] = h })
+  const months = []
+  list.forEach((c) => { const k = c.date.slice(0, 7); let m = months[months.length - 1]; if (!m || m.k !== k) months.push(m = { k, items: [] }); m.items.push(c) })
+  const ms = (h) => `<div class="milestone" role="separator"><span>第 ${h.n} 次交付</span><span class="milestone__meta">${esc(fdate(h.at))}${h.name ? ` · ${esc(h.name)}` : ''} · 以下修改已交付給工程師</span></div>`
+  $('#chList').innerHTML = !list.length ? '<div class="empty">沒有符合條件的修改。</div>' : months.map((m, mi) => {
+    const [y, mo] = m.k.split('-')
+    return `<details class="month" ${mi === 0 || filtered ? 'open' : ''}><summary>${y} 年 ${Number(mo)} 月<span class="month__n">${m.items.length} 筆</span></summary><div class="month__list">${m.items.map((c) => (marks[c.hash] ? ms(marks[c.hash]) : '') + commitCard(c)).join('')}</div></details>`
+  }).join('')
+  paintUnread()
+}
+function onFilter() {
+  F.range = $('#fRange').value; F.from = $('#fFrom').value; F.to = $('#fTo').value; F.q = $('#fKey').value
+  F.types = [...document.querySelectorAll('[data-fty]:checked')].map((x) => x.dataset.fty)
+  saveF(); renderCommits()
+}
+document.addEventListener('input', (e) => { if (e.target.closest?.('#chf')) onFilter() })
+document.addEventListener('change', (e) => { if (e.target.closest?.('#chf') && e.target.type !== 'search') onFilter() })
+document.addEventListener('click', (e) => {
+  const fb = e.target.closest('[data-fold]')
+  if (fb) { const on = fb.dataset.fold === '1'; document.querySelectorAll('#chList details.commit').forEach((x) => { x.open = on }); if (on) document.querySelectorAll('#chList details.month').forEach((x) => { x.open = true }); return }
+  if (e.target.id !== 'fReset') return
+  F = { ...F0 }; saveF(); $('#chf').remove(); renderCommits()
+})
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sm]'); if (!b) return
+  const sh = b.closest('.shot'); sh.dataset.mode = b.dataset.sm
+  sh.querySelectorAll('[data-sm]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)) })
+  sh.querySelector('.shot__side').hidden = b.dataset.sm !== 'side'; sh.querySelector('.shot__slide').hidden = b.dataset.sm !== 'slide'
+})
+document.addEventListener('input', (e) => { if (e.target.matches('.cmp__range')) e.target.previousElementSibling.style.setProperty('--p', `${e.target.value}%`) })
+// line-numbered diff: old | new | code, only changed hunks with 3 lines of context (git default)
+function diffTable(text) {
+  let o = 0, n = 0; const rows = []
+  for (const l of text.split('\n')) {
+    if (l.startsWith('@@')) { const m = /@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(l); o = +m[1]; n = +m[2]; const ctx = l.replace(/^@@.*?@@\s?/, ''); rows.push(`<tr class="dh"><td colspan="3">${esc((n ? `新檔第 ${n} 行起` : `原檔第 ${o} 行起（整段刪除）`) + (ctx ? ` · ${ctx}` : ''))}</td></tr>`); continue }
+    if (!l && !rows.length) continue
+    if (/^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |\\ No newline)/.test(l)) continue
+    const k = l[0], code = esc(l.slice(1)) || ' '
+    if (k === '+') rows.push(`<tr class="da"><td></td><td>${n++}</td><td><span class="sg">+</span>${code}</td></tr>`)
+    else if (k === '-') rows.push(`<tr class="dd"><td>${o++}</td><td></td><td><span class="sg">−</span>${code}</td></tr>`)
+    else if (k === ' ') rows.push(`<tr><td>${o++}</td><td>${n++}</td><td><span class="sg"> </span>${code}</td></tr>`)
+  }
+  return `<div class="dt"><table><thead><tr><th>舊</th><th>新</th><th>程式碼</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+}
+document.addEventListener('toggle', (e) => {
+  const el = e.target; if (!el.matches?.('details.fl') || !el.open || el.querySelector('.dt, .diff')) return
+  const f = el.dataset.nd ? ND.files[el.dataset.nd] : changes.commits[el.dataset.c].files[el.dataset.f]
+  el.insertAdjacentHTML('beforeend', f.binary ? '<pre class="diff"><span class="lm">二進位檔案（圖片），內容請見 patch。</span></pre>' : diffTable(f.diff))
+}, true)
+
+// download: patch zip through the viewer's download capability (zip built here, stored/uncompressed)
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
+const crc32 = (u8) => { let c = 0xFFFFFFFF; for (const b of u8) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 }
+function makeZip(entries) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0
+  for (const [name, text] of entries) {
+    const n = enc.encode(name), d = enc.encode(text), crc = crc32(d)
+    const h = new DataView(new ArrayBuffer(30)); [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, n.length, 2]].forEach(([o, v, z]) => z === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true))
+    const c = new DataView(new ArrayBuffer(46)); [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, n.length, 2], [42, off, 4]].forEach(([o, v, z]) => z === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true))
+    parts.push(h, n, d); central.push(c, n); off += 30 + n.length + d.length
+  }
+  const size = central.reduce((a, x) => a + x.byteLength, 0)
+  const e = new DataView(new ArrayBuffer(22)); [[0, 0x06054b50, 4], [8, entries.length, 2], [10, entries.length, 2], [12, size, 4], [16, off, 4]].forEach(([o, v, z]) => z === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true))
+  return new Blob([...parts, ...central, e], { type: 'application/zip' })
+}
+// unread = screens touched by commits newer than the last hand-off (shared, stored in the artifact db)
+let handoff = null, db = null, user = null, CONFIRMS = {}, REV = () => ''
+async function paintWho() {
+  const els = [...document.querySelectorAll('[data-ok] small[data-who]')].filter((s) => s.dataset.who); if (!els.length || !user) return
+  try { const ps = await user.profiles([...new Set(els.map((s) => s.dataset.who))]); els.forEach((s) => { const n = ps[s.dataset.who]?.name || ''; if (n && !s.textContent.includes(n)) s.textContent = `· ${n} · ${s.textContent.replace(/^· /, '')}` }) } catch (e) {}
+}
+function toastUndo(msg, undo) {
+  document.querySelectorAll('.toast--act').forEach((x) => x.remove())
+  const t = document.createElement('div'); t.className = 'toast toast--act'; t.setAttribute('role', 'status')
+  const s = document.createElement('span'); s.textContent = msg; const b = document.createElement('button'); b.type = 'button'; b.textContent = '復原'
+  t.append(s, b); document.body.appendChild(t)
+  const timer = setTimeout(() => t.remove(), 8000)
+  b.addEventListener('click', async () => { clearTimeout(timer); t.remove(); try { await undo() } catch (e) { toast('復原失敗，請再按一次按鈕') } })
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ok]'); if (!b || !db) return
+  const id = b.closest('.card').dataset.id, prev = CONFIRMS[id] || null, on = b.getAttribute('aria-pressed') !== 'true'
+  b.disabled = true
+  try {
+    if (on) {
+      const rec = { rev: REV(id), at: new Date().toISOString(), by: user ? await user.id() : '' }
+      await db.doc(`confirms/${id}`).set(rec)
+      toastUndo(`${id} 已確認修改，紅點已移除`, () => prev ? db.doc(`confirms/${id}`).set(prev) : db.doc(`confirms/${id}`).delete())
+    } else {
+      await db.doc(`confirms/${id}`).delete()
+      toastUndo(`${id} 已取消確認，紅點恢復`, () => db.doc(`confirms/${id}`).set(prev))
+    }
+  } catch (er) { toast('你目前沒有權限變更確認狀態') } finally { b.disabled = false }
+})
+function pending() {
+  const out = []; if (!changes) return out
+  for (const c of changes.commits) { if (handoff && c.hash === handoff.head) break; out.push(c) }
+  return out
+}
+function paintUnread() {
+  const ids = new Set()
+  pending().filter((c) => !c.revoked && !(c.revokes || []).length).forEach((c) => (c.screens || []).forEach((x) => (x === 'ALL' ? SCREENS.forEach((sc) => ids.add(sc.id)) : x === 'TF' ? TF_SCREENS.forEach((sc) => { if (!sc.single) ids.add(sc.id) }) : ids.add(x))))
+  // 泰國快彩新頁面（UI 優化）在交付前都算未交付
+  if (!handoff || !(new Date(handoff.at).getTime() >= TF_SINCE)) TF_SCREENS.forEach((sc) => { if (!sc.single) ids.add(sc.id) })
+  // 逐畫面確認：rev 是該畫面目前的版本（站上頁＝最新一筆相關 commit；泰國快彩＝截圖版本），畫面再有變動就失效、紅點回來
+  const rev = (id) => { const sc = byId(id); if (sc && sc.tf) return (CARDS[id] && (CARDS[id].url || CARDS[id].hash)) || ''; const c = pending().find((x) => (x.screens || []).some((s) => s === id || s === 'ALL')); return c ? c.hash : '' }
+  const okd = new Set([...ids].filter((id) => { const k = CONFIRMS[id]; return k && k.rev && k.rev === rev(id) }))
+  okd.forEach((id) => ids.delete(id))
+  REV = rev
+  document.querySelectorAll('.toc a[data-id]').forEach((a) => { const on = ids.has(a.dataset.id); a.classList.toggle('unread', on); on ? a.setAttribute('aria-description', '未交付修改') : a.removeAttribute('aria-description') })
+  document.querySelectorAll('.card').forEach((c) => {
+    const id = c.dataset.id, on = ids.has(id), ok = okd.has(id), b = c.querySelector('[data-ok]')
+    c.querySelector('[data-u]').hidden = !on
+    b.hidden = !db || (!on && !ok); b.setAttribute('aria-pressed', ok ? 'true' : 'false')
+    if (ok) { b.textContent = '✓ 已確認 '; const s = document.createElement('small'); s.dataset.who = CONFIRMS[id].by || ''; s.textContent = '· ' + fdate(CONFIRMS[id].at); b.appendChild(s) } else b.textContent = '確認已修改'
+  })
+  paintWho()
+  document.querySelectorAll('[data-ug]').forEach((b) => { const n = SCREENS.filter((x) => x.group === b.dataset.ug && ids.has(x.id)).length; b.textContent = n; b.hidden = !n })
+  const pc = new Set(pending().map((c) => c.hash))
+  document.querySelectorAll('[data-uc]').forEach((t) => { t.hidden = !pc.has(t.dataset.uc) })
+  const t = $('#uTotal'); t.textContent = `${ids.size} 個畫面未交付`; t.hidden = !ids.size
+}
+async function paintHandoff() {
+  const el = $('#handoffInfo'); if (!el) return
+  if (!handoff) { el.textContent = '尚未交付過 patch。'; return }
+  let name = ''
+  try { if (user && handoff.by) name = (await user.profiles([handoff.by]))[handoff.by]?.name || '' } catch (e) {}
+  el.textContent = `上次交付：${fdate(handoff.at)}${name ? `・${name}` : ''}（${handoff.head}）`
+}
+window.claude?.use?.('user').then((u) => { user = u; paintHandoff() }).catch(() => {})
+window.claude?.use?.('db').then((d) => {
+  db = d; if (!d) return
+  d.collection('confirms').onSnapshot((qs) => { const m = {}; qs.docs.forEach((x) => { m[x.id] = x.data() }); CONFIRMS = m; paintUnread() }, () => {})
+  d.doc('handoff/latest').onSnapshot((snap) => { handoff = snap.exists ? snap.data() : null; paintUnread(); paintHandoff() }, () => {})
+  d.collection('handoffs').onSnapshot(async (qs) => {
+    handoffs = qs.docs.map((x) => x.data()).filter((x) => x && x.head).sort((a, b) => String(a.at).localeCompare(String(b.at))).map((h, i) => ({ ...h, n: i + 1 }))
+    try { if (user) { const ps = await user.profiles([...new Set(handoffs.map((h) => h.by).filter(Boolean))]); handoffs.forEach((h) => { h.name = ps[h.by]?.name || '' }) } } catch (e) {}
+    if (rendered) renderCommits()
+  }, () => {})
+}).catch(() => {})
+function askClear() {
+  const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'mT')
+  m.innerHTML = `<div class="modal__box"><h3 id="mT">是否清空未讀提示？</h3><p>patch 已下載。清空後，目前所有「未交付修改」的紅點都會消失，所有看這個頁面的人都會同步。之後的新修改會再出現紅點。</p>
+    <div class="modal__act"><button type="button" class="btn" data-m="no">先保留</button><button type="button" class="btn btn--pri" data-m="yes">清空提示</button></div></div>`
+  document.body.appendChild(m); m.querySelector('[data-m="yes"]').focus()
+  const close = () => m.remove()
+  m.addEventListener('keydown', (e) => { if (e.key === 'Escape') close() })
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return
+    if (!b || b.dataset.m === 'no') return close()
+    b.disabled = true
+    try {
+      if (!db) throw new Error('no-db')
+      const rec = { head: changes.commits[0].hash, at: new Date().toISOString(), by: user ? await user.id() : '' }
+      await db.doc('handoff/latest').set(rec)
+      await db.doc(`handoffs/${Date.now()}`).set(rec)
+      toast('已清空未讀提示'); close()
+    } catch (er) { toast('你目前沒有權限清空提示，請請擁有者開放編輯權限'); close() }
+  })
+}
+
+let dl = null
+window.claude?.use?.('downloads').then((d) => { dl = d; document.querySelectorAll('[data-dl],[data-tfodl]').forEach((b) => { b.hidden = !d }) }).catch(() => {})
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-tfodl]'); if (!b || !dl) return
+  b.disabled = true
+  try {
+    const names = ['tf-optimize.css', 'tf-optimize.js', 'README.txt']
+    const txt = await Promise.all(names.map(async (n) => { const r = await fetch('review/tfopt/' + n); if (!r.ok) throw new Error(n); return r.text() }))
+    await dl.save({ filename: 'thai-fast-ui-optimize.zip', data: makeZip(names.map((n, k) => [n, txt[k]])) })
+    toast('已下載 thai-fast-ui-optimize.zip')
+  } catch (er) {
+    if (er?.code === 'rate_limited') toast('下載視窗已開啟，請先完成或關閉它')
+    else if (er?.code !== 'declined') toast('這個檢視無法下載，請在 claude.ai 開啟此頁')
+  } finally { b.disabled = false }
+})
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-dl]'); if (!b || !dl) return
+  b.disabled = true
+  try {
+    const [patch, readme] = await Promise.all(['review/patch.txt', 'review/README.txt'].map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.text() }))
+    const blob = makeZip([['design-thai-fast.patch', patch], ['README.txt', readme]])
+    await dl.save({ filename: 'design-thai-fast.zip', data: blob })
+    toast('已下載 design-thai-fast.zip（含 patch 與套用說明）')
+    if (pending().length) askClear()
+  } catch (er) {
+    if (er?.code === 'rate_limited') toast('下載視窗已開啟，請先完成或關閉它')
+    else if (er?.code !== 'declined') toast('這個檢視無法下載，請在 claude.ai 開啟此頁')
+  } finally { b.disabled = false }
+})
+
+route()
+if (location.hash && location.hash !== '#changes') document.getElementById(location.hash.slice(1))?.scrollIntoView()
+</script>
+
+</body></html>

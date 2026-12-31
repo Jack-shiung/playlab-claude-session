@@ -1,0 +1,758 @@
+diff --git a/src/constants/lotteryCategory.js b/src/constants/lotteryCategory.js
+index 23b00ec..9f75fac 100644
+--- a/src/constants/lotteryCategory.js
++++ b/src/constants/lotteryCategory.js
+@@ -161,6 +161,12 @@ const WS_PERIOD_LOTTERY_CODES = new Set([
+     "PH_6D_TU_5M_LOTTO",
+     "TU_1M_KENO",
+     "TU_3M_KENO",
++    // 非 Turbo 的 KENO 也走 WS（12/24 實測後端有推 topic，/app/lotteryDetail 也回得出資料）
++    "GREECE_KENO",
++    "TAIWAN_KENO",
++    "SLOVAKIA_KENO",
++    "BEIJING_KENO",
++    "NEW_ZEALAND_KENO",
+ ]);
+ 
+ export {
+diff --git a/src/hooks/ws/lotteryPeriodWs.ts b/src/hooks/ws/lotteryPeriodWs.ts
+index 2be61c1..2152b0a 100644
+--- a/src/hooks/ws/lotteryPeriodWs.ts
++++ b/src/hooks/ws/lotteryPeriodWs.ts
+@@ -37,7 +37,18 @@ interface LotteryDetailMessage {
+ 	data?: LotteryDetailData
+ }
+ 
+-type LotteryDetailListener = (data: LotteryDetailData) => void
++/**
++ * 為什麼要這一期的資料，跟著回應一起給 listener：
++ * - next：PENDING_RESULT 換期。這時 previousPeriod 還是再上一期，最新開獎還在拉
++ * - settle：PENDING_SETTLE 後再要一次。不管 previousPeriod 有沒有變，都當作最新開獎已經拉完
++ * - reconnect：重新連上後補抓（期數過期跳最新一期，或最新開獎還在拉時再要一次目前這期），一樣當作拉完
++ */
++export type LotteryDetailReason = 'next' | 'settle' | 'reconnect'
++export interface LotteryDetailMeta {
++	reason: LotteryDetailReason
++}
++
++type LotteryDetailListener = (data: LotteryDetailData, meta: LotteryDetailMeta) => void
+ 
+ const LOTTERY_DETAIL_DESTINATION = '/user/queue/lottery-detail'
+ 
+@@ -53,8 +64,38 @@ const pruneRequestedPeriodIds = (now: number) => {
+ 	})
+ }
+ 
++// 送出的請求原因，依期號排隊（先進先出）：同一期常常先為換期（next）、1～2 秒後又為 PENDING_SETTLE（settle）各要一次，
++// 回應照送出順序回來，第 N 個回應就對到第 N 個原因。回應遺失時排隊的原因會錯位，靠 TTL 清掉
++const requestReasons = new Map<number, { reason: LotteryDetailReason; at: number }[]>()
++
++const pushRequestReason = (lotteryPeriodId: number, reason: LotteryDetailReason, now: number) => {
++	requestReasons.forEach((queue, id) => {
++		const alive = queue.filter((entry) => now - entry.at <= REQUESTED_ENTRY_TTL_MS)
++		if (alive.length) requestReasons.set(id, alive)
++		else requestReasons.delete(id)
++	})
++	const queue = requestReasons.get(lotteryPeriodId) || []
++	queue.push({ reason, at: now })
++	requestReasons.set(lotteryPeriodId, queue)
++}
++
++// 送不出去時把剛排進去的原因拿掉
++const dropLastRequestReason = (lotteryPeriodId: number) => {
++	const queue = requestReasons.get(lotteryPeriodId)
++	queue?.pop()
++	if (!queue?.length) requestReasons.delete(lotteryPeriodId)
++}
++
++// 對不到（例如別的分頁要的、TTL 已過）就當作換期
++const takeRequestReason = (lotteryPeriodId: number): LotteryDetailReason => {
++	const queue = requestReasons.get(lotteryPeriodId)
++	const entry = queue?.shift()
++	if (!queue?.length) requestReasons.delete(lotteryPeriodId)
++	return entry?.reason || 'next'
++}
++
+ // 透過 WS 要某一期的資料，回應走 /user/queue/lottery-detail，分發給所有 listener
+-export const requestLotteryDetail = (lotteryPeriodId: number) => {
++export const requestLotteryDetail = (lotteryPeriodId: number, reason: LotteryDetailReason = 'next') => {
+ 	const now = Date.now()
+ 	const requestedAt = requestedPeriodIds.get(lotteryPeriodId)
+ 	if (requestedAt && now - requestedAt < WS_DETAIL_RETRY_MS) return
+@@ -63,9 +104,11 @@ export const requestLotteryDetail = (lotteryPeriodId: number) => {
+ 
+ 	pruneRequestedPeriodIds(now)
+ 	requestedPeriodIds.set(lotteryPeriodId, now)
++	pushRequestReason(lotteryPeriodId, reason, now)
+ 	// 沒連線送不出去，移掉讓下一次推播可以重送；這段期間計時器會退回打 API
+ 	if (!wsClient.publish('/app/lotteryDetail', { lotteryPeriodId })) {
+ 		requestedPeriodIds.delete(lotteryPeriodId)
++		dropLastRequestReason(lotteryPeriodId)
+ 	}
+ }
+ 
+@@ -84,9 +127,11 @@ const refreshSettledPeriod = (settledPeriodId: number, nextLotteryPeriodId: numb
+ 	refreshedSettledPeriodIds.set(settledPeriodId, now)
+ 	// 換期那次可能漏了（例如剛連上），這次回來的也會走正常換期，所以一起記進 requestedPeriodIds
+ 	requestedPeriodIds.set(nextLotteryPeriodId, now)
++	pushRequestReason(nextLotteryPeriodId, 'settle', now)
+ 	if (!wsClient.publish('/app/lotteryDetail', { lotteryPeriodId: nextLotteryPeriodId })) {
+ 		refreshedSettledPeriodIds.delete(settledPeriodId)
+ 		requestedPeriodIds.delete(nextLotteryPeriodId)
++		dropLastRequestReason(nextLotteryPeriodId)
+ 	}
+ }
+ 
+@@ -153,10 +198,11 @@ const onLotteryDetailMessage = (m: LotteryDetailMessage) => {
+ 		return
+ 	}
+ 
++	const meta: LotteryDetailMeta = { reason: takeRequestReason(Number(data.lotteryPeriod?.lotteryPeriodId)) }
+ 	detailListeners.forEach((listener) => {
+ 		// 一個使用者出錯不要影響其他使用者
+ 		try {
+-			listener(data)
++			listener(data, meta)
+ 		} catch (e) {
+ 			console.error('[ws] lottery-detail listener error:', e)
+ 		}
+@@ -190,6 +236,7 @@ watch(
+ 		// 不清掉的話補抓要同一期時會被去重擋住，要等下一期推播才換得過去
+ 		requestedPeriodIds.clear()
+ 		refreshedSettledPeriodIds.clear()
++		requestReasons.clear()
+ 		connectedListeners.forEach((listener) => {
+ 			try {
+ 				listener()
+diff --git a/src/hooks/ws/useGamePeriodWs.ts b/src/hooks/ws/useGamePeriodWs.ts
+index 97cb5b7..e4b6322 100644
+--- a/src/hooks/ws/useGamePeriodWs.ts
++++ b/src/hooks/ws/useGamePeriodWs.ts
+@@ -6,14 +6,19 @@ import { WS_PERIOD_LOTTERY_CODES } from '@/constants/lotteryCategory'
+ import { getLatestLotteryPeriod } from '@/api/lottery'
+ import { isStaleWsPeriod } from '@/utils/lottery-display'
+ import { acquireLotteryPeriodTopic, onLotteryDetail, onWsConnected, requestLotteryDetail } from './lotteryPeriodWs'
+-import type { LotteryDetailData } from './lotteryPeriodWs'
++import type { LotteryDetailData, LotteryDetailMeta } from './lotteryPeriodWs'
++
++export interface NextPeriodOptions {
++	// 新的一期 previousPeriod 還是舊的、最新開獎還在拉（PENDING_RESULT 換期）
++	latestResultPending: boolean
++}
+ 
+ /**
+  * 遊戲頁的 Turbo 彩種 WS 換期：只訂目前這支彩，收到它的下一期資料就交給 onNextPeriod。
+  * 換到非 Turbo 彩種時自動取消訂閱。
+  * Header 倒數那邊用 isWsPeriodUpdate() 判斷 WS 連著時不打 API，見 views/game/index.vue 的 countdownEndEvent。
+  */
+-export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unknown) => {
++export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData, options: NextPeriodOptions) => unknown) => {
+ 	const lotteryStore = useLotteryStore()
+ 
+ 	const lotteryCode = computed<string | null>(() => {
+@@ -25,17 +30,32 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 	let applyingPeriodId: number | null = null
+ 	// 換期途中又收到同一期（IB-614 PENDING_SETTLE 後再要的那次，previousPeriod 已經是剛開的號碼）：
+ 	// 先留著，換完再拿來更新最新開獎。後端開獎快的時候只比換期晚 1～2 秒，常常會碰到
+-	let pendingRefresh: LotteryDetailData | null = null
++	// latestPulled：這次是 PENDING_SETTLE 或重新連上後拉的，套用後要移除「最新開獎還在拉」flag
++	type PendingRefresh = { data: LotteryDetailData; latestPulled: boolean }
++	let pendingRefresh: PendingRefresh | null = null
++	// 取出並清空；用函式讀，TS 才不會沿用換期前設 null 時推斷的型別（await 期間另一次 onDetail 會寫入）
++	const takePendingRefresh = () => {
++		const refresh = pendingRefresh
++		pendingRefresh = null
++		return refresh
++	}
++
++	// 更新最新開獎；是 PENDING_SETTLE／重新連上後拉回來的，不管 previousPeriod 有沒有變都移除 flag
++	const applyRefresh = (data: LotteryDetailData, latestPulled: boolean) => {
++		lotteryStore.applyLotteryPreviousPeriod(data)
++		if (latestPulled) lotteryStore.clearLatestResultPending(data)
++	}
+ 
+-	const onDetail = async (data: LotteryDetailData) => {
++	const onDetail = async (data: LotteryDetailData, meta?: LotteryDetailMeta) => {
+ 		const current: LotteryDetailData = lotteryStore.lotteryDetail
+ 		if (data.lotteryCode !== current?.lotteryCode) return
+ 
+ 		const nextId = Number(data.lotteryPeriod?.lotteryPeriodId)
+ 		if (!nextId) return
++		const latestPulled = meta?.reason === 'settle' || meta?.reason === 'reconnect'
+ 		// 同一期：不換期，只更新最新開獎（previousPeriod）
+ 		if (nextId === Number(current?.lotteryPeriod?.lotteryPeriodId)) {
+-			lotteryStore.applyLotteryPreviousPeriod(data)
++			applyRefresh(data, latestPulled)
+ 			return
+ 		}
+ 		// 只往後換：晚到的舊期資料不處理。期號不保證遞增，先後用開獎時間比
+@@ -43,22 +63,23 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 		const currentDrawTime = Number(current?.lotteryPeriod?.drawTime)
+ 		if (currentDrawTime && nextDrawTime <= currentDrawTime) return
+ 		if (applyingPeriodId === nextId) {
+-			pendingRefresh = data
++			pendingRefresh = { data, latestPulled: latestPulled || Boolean(pendingRefresh?.latestPulled) }
+ 			return
+ 		}
+ 
+ 		applyingPeriodId = nextId
+ 		pendingRefresh = null
+ 		try {
+-			await onNextPeriod(data)
++			// PENDING_RESULT 換期帶 flag；PENDING_SETTLE、重新連上後拉的（換期那次漏了才會走到這）已經是拉完的資料，不帶
++			await onNextPeriod(data, { latestResultPending: !latestPulled })
+ 		} catch (e) {
+ 			console.error('[ws] apply next period error:', e)
+ 		} finally {
+ 			if (applyingPeriodId === nextId) {
+ 				applyingPeriodId = null
+-				// 沒換成（使用者切彩等）時 applyLotteryPreviousPeriod 會因期號對不上什麼都不做
+-				if (pendingRefresh) lotteryStore.applyLotteryPreviousPeriod(pendingRefresh)
+-				pendingRefresh = null
++				// 沒換成（使用者切彩等）時 applyLotteryPreviousPeriod、clearLatestResultPending 會因期號對不上什麼都不做
++				const refresh = takePendingRefresh()
++				if (refresh) applyRefresh(refresh.data, refresh.latestPulled)
+ 			}
+ 		}
+ 	}
+@@ -101,14 +122,27 @@ export const useGamePeriodWs = (onNextPeriod: (data: LotteryDetailData) => unkno
+ 			// 期號不保證遞增，只比是不是同一期；真的比較舊的話 onDetail 會用開獎時間擋掉
+ 			if (!latestId || now?.lotteryCode !== current.lotteryCode) return
+ 			if (latestId === Number(now?.lotteryPeriod?.lotteryPeriodId)) return
+-			requestLotteryDetail(latestId)
++			requestLotteryDetail(latestId, 'reconnect')
+ 		} catch (e) {
+ 			// 補抓失敗就等下一次連上或推播
+ 		} finally {
+ 			catchingUp = false
+ 		}
+ 	}
+-	const offConnected = onWsConnected(catchUp)
++	// 重新連上時：期數過期就跳最新一期；沒過期但最新開獎還在拉（切背景、斷線時漏掉 PENDING_SETTLE），
++	// 就再要一次目前這期，回來當作拉完、移除 flag。只在連上時送一次，不輪詢。
++	// 不放進下面 detail 載完的 watch：PENDING_RESULT 換期後馬上會觸發它，flag 會被立刻移除
++	const onConnected = () => {
++		const current = lotteryStore.lotteryDetail as LotteryDetailData & { isLoading?: boolean; isLatestResultPending?: boolean }
++		if (!lotteryCode.value || current?.isLoading) return
++		if (isStaleWsPeriod(current)) {
++			catchUp()
++			return
++		}
++		const currentId = Number(current?.lotteryPeriod?.lotteryPeriodId)
++		if (current?.isLatestResultPending && currentId) requestLotteryDetail(currentId, 'reconnect')
++	}
++	const offConnected = onWsConnected(onConnected)
+ 
+ 	// detail 載完（或換期、換彩）時，WS 已經連著也要補一次：
+ 	// 連上的當下 detail 還在載入會被上面跳過，掛載時已經連著則根本不會收到連上事件。
+diff --git a/src/i18n/locales/en.js b/src/i18n/locales/en.js
+index 0a84894..0911da3 100644
+--- a/src/i18n/locales/en.js
++++ b/src/i18n/locales/en.js
+@@ -331,6 +331,16 @@ export default {
+     'KENO_COMBINATION_OE': 'Odd, Even',
+     'KENO_COMBINATION_BSOE': 'Parlay BSOE',
+     'KENO_COMBINATION_ELEMENT': 'Five Element',
++    // IB-620 Keno Combinations 改版：分組副標、Latest 小標、一條式下注列
++    'keno-hint-KENO_COMBINATION_BES': 'Sum size',
++    'keno-hint-KENO_COMBINATION_TTB': 'Top / Bottom',
++    'keno-hint-KENO_COMBINATION_OTE': 'Odd vs even count',
++    'keno-hint-KENO_COMBINATION_OE': 'Sum odd / even',
++    'keno-hint-KENO_COMBINATION_BSOE': 'Size + odd / even',
++    'keno-hint-KENO_COMBINATION_ELEMENT': 'Sum element',
++    'keno-latest': 'Latest',
++    'keno-chip-per-tap': 'Chip · added per tap',
++    'keno-set-all-bets-to': 'Set all bets to',
+     'draw-result': 'Draw Result',
+     'keno-bes-big': 'Big',
+     'keno-bes-exact': 'Exact',
+diff --git a/src/i18n/locales/lo.js b/src/i18n/locales/lo.js
+index 2e0b8d4..3ad1c5d 100644
+--- a/src/i18n/locales/lo.js
++++ b/src/i18n/locales/lo.js
+@@ -331,6 +331,16 @@ export default {
+     'KENO_COMBINATION_OE': 'ຄີກ, ຄູ່',
+     'KENO_COMBINATION_BSOE': 'ພາເລ ສູງ-ຕ່ຳ ຄີກ-ຄູ່',
+     'KENO_COMBINATION_ELEMENT': 'ຫ້າທາດ',
++    // IB-620 Keno Combinations 改版：分組副標、Latest 小標、一條式下注列
++    'keno-hint-KENO_COMBINATION_BES': 'ຜົນລວມ ສູງ / ຕ່ຳ',
++    'keno-hint-KENO_COMBINATION_TTB': 'ເທິງ / ລຸ່ມ',
++    'keno-hint-KENO_COMBINATION_OTE': 'ຈຳນວນຄີກ ທຽບ ຄູ່',
++    'keno-hint-KENO_COMBINATION_OE': 'ຜົນລວມ ຄີກ / ຄູ່',
++    'keno-hint-KENO_COMBINATION_BSOE': 'ສູງ-ຕ່ຳ + ຄີກ / ຄູ່',
++    'keno-hint-KENO_COMBINATION_ELEMENT': 'ທາດຂອງຜົນລວມ',
++    'keno-latest': 'ຫຼ້າສຸດ',
++    'keno-chip-per-tap': 'ຊິບ · ເພີ່ມຕໍ່ການແຕະ',
++    'keno-set-all-bets-to': 'ຕັ້ງທຸກລາຍການແທງເປັນ',
+     'draw-result': 'ຜົນລາງວັນ',
+     'keno-bes-big': 'ສູງ',
+     'keno-bes-exact': 'ສະເໝີ',
+diff --git a/src/i18n/locales/my.js b/src/i18n/locales/my.js
+index f3f5927..88c99c4 100644
+--- a/src/i18n/locales/my.js
++++ b/src/i18n/locales/my.js
+@@ -329,6 +329,16 @@ export default {
+     'KENO_COMBINATION_OE': 'မ၊ စုံ',
+     'KENO_COMBINATION_BSOE': 'BSOE တွဲလောင်း',
+     'KENO_COMBINATION_ELEMENT': 'ဒြပ်စင်ငါးပါး',
++    // IB-620 Keno Combinations 改版：分組副標、Latest 小標、一條式下注列
++    'keno-hint-KENO_COMBINATION_BES': 'ပေါင်းလဒ် ကြီး / ငယ်',
++    'keno-hint-KENO_COMBINATION_TTB': 'အပေါ် / အောက်',
++    'keno-hint-KENO_COMBINATION_OTE': 'မ နှင့် စုံ အရေအတွက်',
++    'keno-hint-KENO_COMBINATION_OE': 'ပေါင်းလဒ် မ / စုံ',
++    'keno-hint-KENO_COMBINATION_BSOE': 'ကြီး/ငယ် + မ/စုံ',
++    'keno-hint-KENO_COMBINATION_ELEMENT': 'ပေါင်းလဒ်၏ ဒြပ်စင်',
++    'keno-latest': 'နောက်ဆုံး',
++    'keno-chip-per-tap': 'ချစ်ပ် · တစ်ချက်နှိပ်တိုင်း ထည့်',
++    'keno-set-all-bets-to': 'လောင်းကြေးအားလုံးကို သတ်မှတ်',
+     'draw-result': 'ထီပေါက်ဂဏန်း',
+     'keno-bes-big': 'ကြီး',
+     'keno-bes-exact': 'အတိအကျ',
+diff --git a/src/i18n/locales/th.js b/src/i18n/locales/th.js
+index e416913..a74b8fe 100644
+--- a/src/i18n/locales/th.js
++++ b/src/i18n/locales/th.js
+@@ -330,6 +330,16 @@ export default {
+     'KENO_COMBINATION_OE': 'คี่, คู่',
+     'KENO_COMBINATION_BSOE': 'พาร์เลย์ สูง-ต่ำ คี่-คู่',
+     'KENO_COMBINATION_ELEMENT': 'ห้าธาตุ',
++    // IB-620 Keno Combinations 改版：分組副標、Latest 小標、一條式下注列
++    'keno-hint-KENO_COMBINATION_BES': 'ผลรวม สูง / ต่ำ',
++    'keno-hint-KENO_COMBINATION_TTB': 'บน / ล่าง',
++    'keno-hint-KENO_COMBINATION_OTE': 'จำนวนคี่ เทียบ คู่',
++    'keno-hint-KENO_COMBINATION_OE': 'ผลรวม คี่ / คู่',
++    'keno-hint-KENO_COMBINATION_BSOE': 'สูง-ต่ำ + คี่ / คู่',
++    'keno-hint-KENO_COMBINATION_ELEMENT': 'ธาตุของผลรวม',
++    'keno-latest': 'ล่าสุด',
++    'keno-chip-per-tap': 'ชิป · เพิ่มต่อการแตะ',
++    'keno-set-all-bets-to': 'ตั้งทุกเดิมพันเป็น',
+     'draw-result': 'ผลรางวัล',
+     'keno-bes-big': 'สูง',
+     'keno-bes-exact': 'เสมอ',
+diff --git a/src/stores/modules/lottery.js b/src/stores/modules/lottery.js
+index 09191f8..66c7a55 100644
+--- a/src/stores/modules/lottery.js
++++ b/src/stores/modules/lottery.js
+@@ -1138,8 +1138,11 @@ export const useLotteryStore = defineStore("lottery", {
+      * 等待期間舊期已經封盤（CANNOT_BET），多等一個請求不影響下注。
+      * 抓失敗就照樣換期、封號先清空，背景再試一次。
+      * 回傳是否真的換了：等待期間又換過（使用者切彩、API 退回先完成）就回 false。
++     *
++     * options.latestResultPending：PENDING_RESULT 換期時帶 true，寫進 lotteryDetail.isLatestResultPending，
++     * 表示 previousPeriod 還是舊的、最新開獎還在拉，見 markLatestResultPending。
+      */
+-    async applyLotteryDetail(data) {
++    async applyLotteryDetail(data, { latestResultPending = false } = {}) {
+       if (!isCompleteLotteryDetail(data)) return false;
+       // 推播比還在等的 getLotteryDetail 新，讓它回來時不要蓋掉
+       const seq = ++lotteryDetailSeq;
+@@ -1162,6 +1165,7 @@ export const useLotteryStore = defineStore("lottery", {
+         isFavourite: isFavorite,
+         isLoading: false,
+         isPartial: false,
++        isLatestResultPending: latestResultPending,
+       };
+       this.updateLotteryPeriodStatus(true);
+ 
+@@ -1216,6 +1220,30 @@ export const useLotteryStore = defineStore("lottery", {
+       }
+       return true;
+     },
++    /**
++     * 「最新開獎還在拉」flag（lotteryDetail.isLatestResultPending），只有 WS 模式會設：
++     * - 開獎倒數歸零（markLatestResultPending）、PENDING_RESULT 換期（applyLotteryDetail）時設
++     * - PENDING_SETTLE 後、或重新連上後透過 WS 拉回這一期就移除（clearLatestResultPending），
++     *   不管 previousPeriod 有沒有變都當作拉完
++     * API 寫入 lotteryDetail 是整包換掉，不帶這個欄位，所以 API 模式永遠是 false（不輪詢後端）。
++     * 後端一直沒推 PENDING_SETTLE 時 flag 會留到下一次換期，畫面一直滾，刻意不設上限，看得出後端沒更新。
++     * header 的 KENO 開獎列靠它繼續滾球、注區靠它藏 Latest。
++     */
++    markLatestResultPending() {
++      const detail = this.lotteryDetail;
++      if (!detail?.lotteryPeriod || detail.isLoading) return;
++      // header 的計時器每 900ms 才檢查一次，推播換期可能先到：已經是下一期（還沒到開獎時間）就不要標，
++      // 不然 PENDING_SETTLE 已經移除過的 flag 會被重新設回去，整期一直滾
++      const drawTime = Number(detail.lotteryPeriod.drawTime);
++      if (!drawTime || drawTime > Date.now()) return;
++      detail.isLatestResultPending = true;
++    },
++    clearLatestResultPending({ lotteryCode, lotteryPeriod } = {}) {
++      const detail = this.lotteryDetail;
++      if (!detail?.isLatestResultPending || detail.lotteryCode !== lotteryCode) return;
++      if (Number(detail.lotteryPeriod?.lotteryPeriodId) !== Number(lotteryPeriod?.lotteryPeriodId)) return;
++      detail.isLatestResultPending = false;
++    },
+     updateLotteryPeriodStatus(shouldMapGameData = false) {
+       let currentTime = new Date().getTime();
+       let endTime = this.lotteryDetail.lotteryPeriod.betEndTime;
+diff --git a/src/views/game/header/index.vue b/src/views/game/header/index.vue
+index b9219b0..8ab1334 100644
+--- a/src/views/game/header/index.vue
++++ b/src/views/game/header/index.vue
+@@ -81,7 +81,7 @@
+                     :numbers="previousDrawInfo.fullNumber"
+                     :combinations="previousDrawInfo.combinations"
+                     :lottery-code="lotteryStore.lotteryDetail.lotteryCode"
+-                    :pending="isAwaitingDraw"
++                    :pending="isKenoResultPending"
+                 />
+             </Teleport>
+             <button
+@@ -160,7 +160,7 @@
+             :combinations="previousDrawInfo.combinations"
+             :lottery-code="lotteryStore.lotteryDetail.lotteryCode"
+             :is-h5="!isDesktop"
+-            :pending="isAwaitingDraw"
++            :pending="isKenoResultPending"
+         />
+         <button
+             v-else-if="!isDesktop && previousDrawInfo && isPhMode"
+@@ -293,6 +293,9 @@ const previousDrawInfo = computed(() => {
+ const bannerIssueNumber = computed(() => previousDrawInfo.value?.issueNumber || '')
+ // KENO 用開獎球號＋屬性標籤的橫幅取代一般彩種的「上一期結果」按鈕。
+ const isKenoLottery = computed(() => lotteryStore.lotteryDetail?.lotteryCode.includes("KENO"))
++// KENO 開獎列滾球：等開獎倒數期間，加上 WS 模式下最新開獎還在拉（已經開新局也繼續滾，
++// PENDING_SETTLE 後拉回資料才停），見 store 的 markLatestResultPending
++const isKenoResultPending = computed(() => isAwaitingDraw.value || Boolean(lotteryStore.lotteryDetail?.isLatestResultPending))
+ const isYeekeeLottery = computed(() => {
+     return lotteryStore.lotteryDetail?.lotteryCategory === 'YEEKEE'
+         || lotteryStore.lotteryDetail?.lotteryPeriod?.category === 'YEEKEE'
+diff --git a/src/views/game/header/keno/result-banner.vue b/src/views/game/header/keno/result-banner.vue
+index e54cf9d..03fb628 100644
+--- a/src/views/game/header/keno/result-banner.vue
++++ b/src/views/game/header/keno/result-banner.vue
+@@ -132,32 +132,37 @@ const kenoList = computed(() => getLotteryKenoResultLabel({ list: props.numbers,
+     opacity: 0.7;
+ }
+ 
+-/* H5：期號｜球號｜箭頭 第一行，標籤整排第二行置中。
++/* H5（IB-620）：第一行 期號｜箭頭，第二行 20 顆球排成 2×10 用滿整寬，第三行標籤置中。
++   原本期號和球擠在同一行，窄機上球會互相重疊。
+    用 isH5 prop 而不是 media query——兩個 instance 本來就由 isDesktop 互斥渲染，
+    而 isDesktop 是 min-width:768px、media query 是 max-width:768px，剛好 768 會同時成立。 */
+ .keno-result-banner--h5 {
+     flex-direction: column;
+     align-items: stretch;
+-    gap: 8px;
++    gap: 6px;
+ }
+ .keno-result-banner--h5 .keno-result-banner__row {
+     display: flex;
+-    flex-wrap: nowrap;
++    flex-wrap: wrap;
+     align-items: center;
+     justify-content: space-between;
+-    gap: 12px;
++    row-gap: 6px;
+ }
+-/* 第一行本來要 期號 69 + 球號 236 + 箭頭 20 + 兩個 12 間距 = 349px，窄機容不下。
+-   球號改成可收縮，空間不足時是它少排幾顆、多折一排，而不是把箭頭擠到下一行；
+-   寬度夠時仍維持設計稿的 236px（一排 10 顆、共兩排）。 */
+-.keno-result-banner--h5 .keno-result-banner__balls {
+-    flex: 0 1 236px;
+-    width: auto;
+-    /* 不寫 min-width:0——留著預設的 min-width:auto，收縮下限就是一顆球的寬度，
+-       極窄時只會多折幾排，不會整個縮成 0 讓箭頭被推出容器外 */
++.keno-result-banner--h5 .keno-result-banner__issue {
++    line-height: 20px;
+ }
+ .keno-result-banner--h5 .keno-result-banner__arrow {
+     order: 0;
++    margin-left: auto;
++}
++.keno-result-banner--h5 .keno-result-banner__balls {
++    order: 1;
++    flex: 1 0 100%;
++    grid-template-columns: repeat(10, minmax(0, 26px));
++    justify-content: space-between;
++    gap: 4px 2px;
++    /* 球徑跟著格子走，最大 26px */
++    --keno-ball-size: 100%;
+ }
+ .keno-result-banner--h5 .keno-result-banner__tags {
+     justify-content: center;
+diff --git a/src/views/game/index.vue b/src/views/game/index.vue
+index 71fca10..2766417 100644
+--- a/src/views/game/index.vue
++++ b/src/views/game/index.vue
+@@ -620,9 +620,9 @@ const handleSwipeEnd = () => {
+ // IB-476 Turbo 彩種：WS 推來下一期就直接換掉 store 的 lotteryDetail，不打 detail API。
+ // query 的 lotteryPeriodId 也跟著換，重新整理才會停在新的一期；
+ // store 已經是這一期，父層（home/lottery）看到就只同步 query、不重建 <Game>，見那邊的 route watch。
+-useGamePeriodWs(async (data) => {
++useGamePeriodWs(async (data, { latestResultPending }) => {
+   // 封號、KENO 統計回來才換期；等待期間又換過（使用者切彩、API 退回先完成）就不動 query
+-  const applied = await lotteryStore.applyLotteryDetail(data);
++  const applied = await lotteryStore.applyLotteryDetail(data, { latestResultPending });
+   if (!applied) return;
+   await router.replace({
+     query: { ...route.query, lotteryPeriodId: data.lotteryPeriod.lotteryPeriodId },
+@@ -659,8 +659,14 @@ const countdownEndEvent = async (payload = {}) => {
+   // WS 連著的 Turbo 彩種換期靠推播：
+   // 封盤只在本地把 status2 改成不能下注（header 會接著跑開獎倒數）；開獎倒數歸零先等推播，10 秒沒來才退回打 API
+   if (isWsPeriodUpdate(lotteryStore.lotteryDetail)) {
+-    if (payload.nextLotteryPeriodId) scheduleDrawFallback(payload.nextLotteryPeriodId);
+-    else lotteryStore.updateLotteryPeriodStatus();
++    if (payload.nextLotteryPeriodId) {
++      // 開獎倒數歸零到 PENDING_RESULT 換期之間（等推播＋封號 API，約 1 秒）也算最新開獎還在拉，
++      // header 的滾球才不會在這段停下來、閃出舊號碼。換期時 applyLotteryDetail 會接著帶上 flag
++      lotteryStore.markLatestResultPending();
++      scheduleDrawFallback(payload.nextLotteryPeriodId);
++    } else {
++      lotteryStore.updateLotteryPeriodStatus();
++    }
+     return;
+   }
+ 
+diff --git a/src/views/game/ph/components/bet-place.vue b/src/views/game/ph/components/bet-place.vue
+index a8dc588..d5e7035 100644
+--- a/src/views/game/ph/components/bet-place.vue
++++ b/src/views/game/ph/components/bet-place.vue
+@@ -27,6 +27,8 @@
+             :options="props.betOptions"
+             :amounts="kenoCombinationsSelections"
+             :winning-ids="props.kenoWinningOptionIds"
++            :latest-sum="props.kenoLatestSum"
++            :latest-draw-key="props.kenoLatestDrawKey"
+             @add-amount="addKenoCombinationAmount"
+             @set-amount="setKenoCombinationAmount"
+         />
+@@ -390,6 +392,16 @@ const props = defineProps({
+         type: Set,
+         default: () => new Set(),
+     },
++    // KENO 上一期的總和（五行刻度軸的 Latest 落點）
++    kenoLatestSum: {
++        type: Number,
++        default: null,
++    },
++    // KENO 上一期期號（換期時重播五行脈衝、Latest 小標）
++    kenoLatestDrawKey: {
++        type: String,
++        default: "",
++    },
+     command: {
+         type: Object,
+         default: null,
+diff --git a/src/views/game/ph/components/bet-summary.vue b/src/views/game/ph/components/bet-summary.vue
+index 935d12d..67b49da 100644
+--- a/src/views/game/ph/components/bet-summary.vue
++++ b/src/views/game/ph/components/bet-summary.vue
+@@ -1,10 +1,25 @@
+ <template>
+-    <div class="bet-summary__wrapper">
++    <div class="bet-summary__wrapper" :class="{ 'bet-summary__wrapper--keno': kenoCompact }">
+         <!-- IB-280：Single 的不合法提示（PC 版）。放在摘要上方，不影響輸入區的寬度 -->
+         <div v-if="hasInvalidEntries" class="bet-summary__invalid">
+             <p>{{ $t('single-bet-invalid-entries', [invalidCount]) }}</p>
+             <p v-if="invalidEntriesPreview" class="bet-summary__invalid-entries">{{ invalidEntriesPreview }}</p>
+         </div>
++        <!-- IB-620：Keno Combinations（桌機）的一條式下注列，內容在 keno/bet-bar.vue -->
++        <KenoBetBar
++            v-if="kenoCompact"
++            ref="kenoBarRef"
++            :stake="stakeValue"
++            :total-bets="totalBets"
++            :total-bet-amount="totalBetAmount"
++            :potential-win="potentialWin"
++            :can-confirm="canConfirm"
++            :is-resetting="isResettingSelection"
++            @update:stake="emits('update:stake', capStake($event))"
++            @reset="resetSelectedNumbers"
++            @confirm="openConfirmPopup"
++        />
++        <template v-else>
+         <div class="bet-summary__header">
+             <!-- <img src="/static/icons/timer.webp"> -->
+             <BaseIcon
+@@ -58,6 +73,7 @@
+                 {{ $t('confirm') }}
+             </div>
+         </div>
++        </template>
+ 
+         <BasePopup v-model="isConfirmPopupOpen" bodyClass="bet-summary-popup" @close="closeDetailsPopup">
+             <template #header>
+@@ -171,6 +187,7 @@ import { useI18n } from "vue-i18n";
+ import { formatInvalidEntriesPreview, isAmountDrivenOutsideRow, isAmountLockedRow } from "../composables/betPlace/helpers";
+ import { capToMaxBet, clampBetAmount, limitStakeDecimals } from "@/utils/format";
+ import { PH_BET_ODDS_KEY } from "../composables/useHotNumber";
++import KenoBetBar from "./keno/bet-bar.vue";
+ 
+ const props = defineProps({
+     selectionData: {
+@@ -217,6 +234,11 @@ const props = defineProps({
+         type: Boolean,
+         default: false,
+     },
++    // IB-620：Keno Combinations 桌機版的一條式下注列（其他玩法維持原本兩排）
++    kenoCompact: {
++        type: Boolean,
++        default: false,
++    },
+ });
+ 
+ const emits = defineEmits([
+@@ -249,6 +271,10 @@ const updateStakeByInput = (event) => {
+     emits("update:stake", nextStake);
+ };
+ 
++// IB-620：ph/index.vue 用 Keno 下注列裡的籌碼位置當 teleport 目標；不是 Keno 下注列時為 null
++const kenoBarRef = ref(null);
++const chipSlotEl = computed(() => kenoBarRef.value?.chipSlotEl ?? null);
++
+ const selectedGroups = computed(() => (
+     props.selectionData?.groups?.filter((group) => group.count > 0) || []
+ ));
+@@ -428,6 +454,7 @@ const closeConfirmPopup = () => {
+ defineExpose({
+     openConfirmPopup,
+     closeConfirmPopup,
++    chipSlotEl,
+ });
+ 
+ const isSummaryGroupSelected = (key) => selectedSummaryGroupKeys.value.includes(key);
+@@ -759,6 +786,11 @@ watch(
+ .bet-summary-details__odds{
+     color: #ecc652;
+ }
++/* IB-620：Keno Combinations 桌機改用 keno/bet-bar.vue 一條式下注列 */
++.bet-summary__wrapper--keno{
++    align-items: stretch;
++    margin-top: 14px;
++}
+ @media (max-width: 768px) {
+     .bet-summary__header,
+     .bet-summary__footer{
+diff --git a/src/views/game/ph/index.vue b/src/views/game/ph/index.vue
+index 519f699..daadbf7 100644
+--- a/src/views/game/ph/index.vue
++++ b/src/views/game/ph/index.vue
+@@ -51,6 +51,8 @@
+                     :bet-options="selectedGame?.betOptions"
+                     :is-fan-tan="isFanTanTab"
+                     :keno-winning-option-ids="kenoWinningOptionIds"
++                    :keno-latest-sum="kenoLatestSum"
++                    :keno-latest-draw-key="kenoLatestDrawKey"
+                     :command="betPlaceCommand"
+                     @change="handleBetPlaceChange"
+                 />
+@@ -66,6 +68,7 @@
+                     :show-lucky-number="showLuckyNumber"
+                     :show-stake="!betSelection.amountLocked"
+                     :sync-stake-to-rows="isKenoTab && isDesktop"
++                    :keno-compact="isKenoCombinationsBar"
+                     @generate-lucky-number="handleGenerateLuckyNumber"
+                     @reset-selection="handleResetSelection"
+                     @confirm-bet="submitPhBet"
+@@ -124,7 +127,7 @@
+     </div>
+ </template>
+ <script setup>
+-import { computed, nextTick, provide, ref, watch } from "vue";
++import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+ import { BaseTabs } from "@/components/base";
+ import TabWrapper from "@/components/tab/index.vue";
+ import PlayStyleOptions from "./components/play-style-options.vue";
+@@ -139,6 +142,7 @@ import { isDesktop, useAppMessage } from "@/hooks";
+ import { placeBet, getListHotNumber } from "@/api/lottery";
+ import ClosedNumber from "../closed-number/index.vue";
+ import { PH_BET_ODDS_KEY, useHotNumber } from "./composables/useHotNumber";
++import { PortalDomELSymbol } from "./composables/usePortal";
+ import { formatInvalidEntriesPreview, isAmountDrivenOutsideRow, isAmountLockedRow } from "./composables/betPlace/helpers";
+ import { capToMaxBet, halfOdds } from "@/utils/format";
+ 
+@@ -233,12 +237,70 @@ const isBSOE = computed(() => selectedPlayStyle.value?.id === "BSOE");
+ const isFanTanTab = computed(() => selectedGame.value?.id === "FAN_TAN");
+ const isKenoTab = computed(() => selectedGame.value?.id.includes("KENO"));
+ const isKenoPick = computed(() => selectedGame.value?.id.toLowerCase().includes("pick"));
++// 上一期期號：五行脈衝、Latest 小標用它判斷「開出新的一期」。
++// 不能只看 won 有沒有從 false 變 true——同一個元素連開兩期時 won 一直是 true，動畫不會重播。
++const kenoLatestDrawKey = computed(() => String(getLotteryPreviousPeriod(lotteryStore)?.issueNumber || ""));
++
++// IB-620：封盤（betEndTime）之後到新的開獎結果進來之前，上一期的 Latest 狀態先拿掉
++// （注區 Latest 小標、五行呼吸光暈、刻度軸落點）。分兩段：
++// 1. 封盤到換期：封盤那一刻記下這期的期號，還在這期就藏著。
++//    不用 isAwaitingDrawWindow：它在 computed 裡讀 Date.now()，時間到了 computed 不會自己重算
++// 2. 換期後：看 store 的「最新開獎還在拉」flag（只有 WS 模式會設，PENDING_SETTLE 後拉回資料就移除）。
++//    API 模式沒有 flag，換期後就顯示手上的 previousPeriod（可能是舊的），不輪詢後端
++// 拉回來的上期期號變了，五行脈衝會跟著播；沒變就只把 Latest 放回來
++const kenoClosedPeriodId = ref(null);
++let kenoBetCloseTimer = null;
++const hideKenoLatestUntilNextDraw = () => {
++  kenoClosedPeriodId.value = lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId ?? null;
++};
++watch(
++  () => [isKenoTab.value, lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId, lotteryStore.lotteryDetail?.lotteryPeriod?.betEndTime],
++  ([isKeno, , betEndTime]) => {
++    window.clearTimeout(kenoBetCloseTimer);
++    if (!isKeno || !betEndTime) return;
++
++    const delay = Number(betEndTime) - Date.now();
++    if (delay > 0) {
++      kenoBetCloseTimer = window.setTimeout(hideKenoLatestUntilNextDraw, delay);
++      return;
++    }
++    // 進頁面時已經封盤、還在等開獎
++    if (isAwaitingDrawWindow(lotteryStore.lotteryDetail)) hideKenoLatestUntilNextDraw();
++  },
++  { immediate: true }
++);
++onBeforeUnmount(() => window.clearTimeout(kenoBetCloseTimer));
++const isKenoLatestHidden = computed(() => {
++  const detail = lotteryStore.lotteryDetail;
++  if (detail?.isLatestResultPending) return true;
++  return kenoClosedPeriodId.value !== null && kenoClosedPeriodId.value === detail?.lotteryPeriod?.lotteryPeriodId;
++});
++
+ // 上一期開出的注區（設計稿的「得獎」狀態）。開獎結果 map 的 key/value 直接組成注區 id，
+ // 和 header 彩果標籤同一份資料，兩邊不會不同步。
+ const kenoWinningOptionIds = computed(() => (
+-  getLotteryKenoWinningOptionIds(!isAwaitingDrawWindow(lotteryStore.lotteryDetail) ? getLotteryPreviousPeriod(lotteryStore)?.result : null)
++  getLotteryKenoWinningOptionIds(!isKenoLatestHidden.value ? getLotteryPreviousPeriod(lotteryStore)?.result : null)
+ ));
+ 
++// 上一期總和：有 KENO_SUM 用它，沒有就把 20 顆號碼加起來；Latest 藏起來時和取不到號碼時回 null（不畫落點）
++const kenoLatestSum = computed(() => {
++  if (isKenoLatestHidden.value) return null;
++  const previousPeriod = getLotteryPreviousPeriod(lotteryStore);
++  const reportedSum = Number(previousPeriod?.result?.KENO_SUM);
++  if (previousPeriod?.result?.KENO_SUM != null && Number.isFinite(reportedSum)) return reportedSum;
++
++  const numbers = String(previousPeriod?.fullNumber || "").split(",").map(Number).filter(Number.isFinite);
++  return numbers.length ? numbers.reduce((sum, number) => sum + number, 0) : null;
++});
++
++// IB-620：桌機 Keno Combinations 用一條式下注列，籌碼 teleport 進列裡；
++// 其他情況（手機、其他玩法）沿用外層 game/index.vue 給的 portal（手機底部 footer）。
++const isKenoCombinationsBar = computed(() => isKenoTab.value && !isKenoPick.value && isDesktop.value);
++const parentPortalEl = inject(PortalDomELSymbol, ref(null));
++provide(PortalDomELSymbol, computed(() => (
++  (isKenoCombinationsBar.value ? betSummaryRef.value?.chipSlotEl : null) || parentPortalEl.value
++)));
++
+ const disabledShowTabWrapper = computed(() => ["KENO-combinations"].some(id => selectedGame.value.id === id))
+ 
+ const shouldShowInlineBetSummary = computed(() => (
+@@ -901,13 +963,20 @@ watch(
+ );
+ watch(
+   selectedGame,
+-  () => {
++  (game, previousGame) => {
+     selectedPlayStyleGroup.value = playStyleGroups.value[0] || "";
+     stake.value = 1;
+     isBetCartVisible.value = false;
+     regularSelectionsByPlayStyle.value = {};
+     betSelection.value = createEmptySelectionData();
+     betAmounts.value = {};
++
++    // 換期時 lotteryDetail 整包換掉，selectedGame 會重算出同 id 的新物件，上面把購物車清空了；
++    // 注區自己的選取（useBetPlace 的 kenoCombinationsSelections / fanTanSelections 等）也要一起清，
++    // 不然按鈕還亮著、金額角標還在，但購物車已經是空的。切分頁（id 不同）由 useBetPlace 自己處理，不動。
++    if (previousGame && game?.id === previousGame.id) {
++      sendBetPlaceCommand("clear-all");
++    }
+   },
+   { immediate: true }
+ );

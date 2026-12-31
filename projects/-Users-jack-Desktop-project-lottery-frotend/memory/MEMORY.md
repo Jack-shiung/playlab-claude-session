@@ -1,0 +1,29 @@
+- [IB-404 首頁卡片更新](lottery-home-card-refresh-ib404.md) — 已修什麼、還剩前景不隱藏那條沒解，決定用 TTL 心跳
+- [清單 cache 的 TTL 設計](lottery-category-cache-ttl-design.md) — 換期只換內容不重設 timestamp，以及 TTL 是被動門檻
+- [先分析再動手](jack-prefers-analysis-before-code.md) — 被要求「檢視」時只產出分析，方向確認後才改 code
+- [Review 要講殘留問題](jack-review-wants-residual-findings.md) — 按嚴重度列未修項，重新驗證時重估嚴重度
+- [Rule content Google Sheet](rule-content-google-sheet.md) — PM 的 rule 文案來源、分頁欄位對照、用 gviz 繞過 CSP 取表
+- [IB-480 待辦](ib480-pending-items.md) — 10/16 收工狀態：SET 未 commit、tab 修正兩點、commit message 待改、待後端確認項
+- [不要自行繞過 sandbox](jack-no-sandbox-bypass.md) — 被 sandbox 擋住時回報並說明怎麼開權限，不用 dangerouslyDisableSandbox 重試
+- [計畫依單號另存](plan-files-per-ticket.md) — plan mode 的固定檔名會被覆蓋；定稿就存到 plans/IB-lotto/jira-ib-xxx-<slug>.md，覆蓋前先確認舊計畫已另存
+- [Artifact 留言等「開始」](artifact-comments-wait-for-go.md) — 留言進來只讀和整理，不改、不回、不 resolve，等說開始再一次處理
+- [Thai Fast 修正只動快速泰彩](thai-fast-changes-scoped.md) — 共用號碼表 / store 用 isThaiFastLottery 分流，其他彩種不能變
+- [Thai Fast UI 優化狀態](thai-fast-ui-optimize-pending.md) — 12/01 PENDING：歷史頁第 2 批未 commit 留在 worktree，待修 M1 等；0a123bc、48558ff 未 push
+- [Pinia persist 沒有作用](pinia-persist-not-active.md) — main.js 用的 pinia 沒掛 persistedstate，store 的 persist 設定無效，注單不會進 localStorage
+- [IB-476 Turbo WS](ib476-turbo-ws-pending.md) — 11/12 review 修正已實測、commit d495a1c；9、10 項延後；user queue 不可取消重訂、期號不保證遞增
+- [GitLab MR 筆記流程](gitlab-mr-notes-workflow.md) — commit 後追加 plans/IB-lotto/mr/<branch>.md；「產 MR 描述」時彙整＋預填連結，目標 staging
+- [Jira 站台](jira-site-playlab-team.md) — IB 單在 playlab-team.atlassian.net，猜錯站台會報 not granted
+- [Commit 標題帶單號](commit-message-ticket-prefix.md) — 有單號用 `feat: [IB-xxx] ...`
+- [IB-528 PH maxBet 狀態](ib528-ph-maxbet-status.md) — 12/17 commit 6f5ea5b 未 push；手機抽屜、送單 payload 未測；殘留問題在 MR 筆記
+- [非 PH maxBet 限制待做](non-ph-maxbet-limit-pending.md) — IB-528 只修 PH；非 PH 要做時先分析、確認擋法（快速泰彩是送單擋），不是只加 capToMaxBet
+- [IB-580 lo/my 語系](ib580-lak-mmk-i18n-pending.md) — 12/04 commit 1dc5e2d 未 push；待確認表在計畫檔；KU 精簡注單 28 處 word() 最優先
+- [實測用 Playwright](browser-tests-use-playwright.md) — 瀏覽器實測一律用 Playwright MCP（可縮成手機寬度），不用 Claude in Chrome
+- [IB-614 滾動到新結果](ib614-rolling-until-result-pending.md) — 12/23 只分析未改；判斷限 WS Turbo；回來先問三個待決定點
+- [IB-624 Stock 位置名稱](ib624-stock-position-label.md) — 12/23 依 lotteryCode 對照，commit 900c190 未 push；不打 API
+- [送單 API 攔截](ph-bet-endpoint-intercept.md) — 路徑是 lotteryPeriod/bet 不是 placeBet；12/23 攔錯真的下了 #24849
+- [PH 2D 1D Exact Normal 位置 bug](ph2d-1d-exact-normal-position-bug.md) — Normal 送單 2nd 也帶 0；12/23 commit 8fd3779 未 push、無單號；待後端查線上注單
+- [回覆用繁中](jack-replies-in-chinese.md) — 對話文字一律繁體中文，code／檔名維持原文
+- [最新開獎 pending flag](latest-result-pending-flag.md) — 12/24 定案：只走 WS、PENDING_SETTLE 後 WS detail 回來就移除、不輪詢 API；給 header 滾球、之後給卡片
+- [IB-620 Keno 下注頁方案 B](ib620-keno-bet-page-plan-b.md) — 12/24 commit 22944b0、134b4f9 未 push；刻度軸範圍、FanTan 實測待辦
+- [IB-632 快速泰彩 WS](ib632-thai-fast-ws.md) — 12/31 commit e45caee 未 push，殘留低項在 MR 筆記；後端無 PENDING_RESULT，遊戲頁倒數歸零就要下一期
+- [IB-629 股票規則 URL](ib629-stock-rule-urls.md) — 12/30 只換網址，commit ea9ee00 已 push、MR 描述已產；截圖、PH Lotto 連結刻意不做，待確認 2D BOTTOM 取號

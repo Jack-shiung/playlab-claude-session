@@ -1,0 +1,386 @@
+## O3 說明文字對比與字級
+- 調整：統一改為 #5b6b7b（白底 5.6:1），取消透明度，最小 12px。
+```css
+/* O3 說明文字對比（WCAG AA 4.5:1）與最小字級 12px */
+.thai-fast-game .tf-batch__hint,
+.thai-fast-game .tf-combo__hint,
+.thai-fast-game .thai-fast-pad__hint,
+.thai-fast-game .thai-fast-pad__selection-status,
+.thai-fast-game .tf-combo__count,
+.thai-fast-game .tf-batch__count,
+.thai-fast-game .tf-number-legend,
+.thai-fast-game .bet-option-pad__explanation,
+.thai-fast-game .bet-option-pad__hint,
+.thai-fast-game .thai-fast-pad__flag > small { color: #5b6b7b !important; opacity: 1 !important; }
+.thai-fast-game .thai-fast-pad__flag > small,
+.thai-fast-game .bet-option-pad__hint,
+.thai-fast-game .bet-option-pad__explanation { font-size: 12px !important; }
+```
+
+## O4 停用按鈕看得清
+- 調整：停用改為灰底深灰字、不透明，啟用時維持原站主色。
+```css
+/* O4 停用按鈕：保留可讀文字，不用半透明 */
+.thai-fast-game .thai-fast-pad__add:disabled,
+.thai-fast-game .tf-combo__btn.btn-primary:disabled,
+.thai-fast-game .tf-batch__btn.btn-primary:disabled { opacity: 1 !important; background: #e8edf2 !important; color: #5f7183 !important; border-color: transparent !important; box-shadow: none !important; }
+```
+
+## O5 單一選項填滿欄寬
+- 調整：只有一個子項時改為單欄，按鈕填滿。
+```css
+/* O5 單一選項的區塊（Fish / Prawn / Crab）按鈕填滿欄寬 */
+.thai-fast-game .bet-option-pad__grid:not(:has(> :nth-child(2))) { grid-template-columns: 1fr !important; }
+```
+
+## O6 賠率卡漸進揭露
+- 調整：預設顯示 6 張，下方「Show all N payout rates」展開；手機頁長約減少 65–70%。
+```css
+/* O6 賠率卡：預設只顯示前 6 張，其餘收合（由 tf-optimize.js 加按鈕） */
+.thai-fast-game .game-payout-card__grid.is-collapsed > .game-payout-card:nth-child(n+7) { display: none; }
+.thai-fast-game .tf-payout-more { display: flex; justify-content: center; margin-top: 12px; }
+.thai-fast-game .tf-payout-more button { height: 40px; padding: 0 18px; border: 1px solid var(--color-primary); border-radius: var(--br-2); color: var(--color-primary); font-size: 14px; font-weight: var(--font-weight-bold); background: var(--color-white); }
+```
+
+## O7 封號表空狀態
+- 調整：改為一行說明「No closed or half-pay numbers this round」。
+```css
+/* O7 封號表空狀態 */
+.thai-fast-game .tf-closed-empty { padding: 14px 12px; border-radius: 6px; background: rgb(247, 248, 249); color: #5b6b7b; font-size: 13px; font-weight: 600; text-align: center; }
+```
+
+## O8 鍵盤焦點可見
+- 調整：加上 2px 主色外框（focus-visible，滑鼠點擊不顯示）。
+```css
+/* O8 鍵盤焦點 */
+.thai-fast-game button:focus-visible,
+.thai-fast-game [role="button"]:focus-visible,
+.thai-fast-game input:focus-visible,
+.thai-fast-game textarea:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+```
+
+## O9 手機觸控與頁籤提示
+- 調整：手機版按鈕統一 44px，號碼鍵垂直置中；玩法列頁籤 36px（含灰色軌道內距整條 44px，不把整列撐高）；頁籤右緣加漸層提示還有內容。
+```css
+/* O9 手機：觸控目標 44px（玩法列 36px＋軌道內距，整條 44px）、頁籤可捲動提示 */
+@media (max-width: 768px) {
+  .thai-fast-game .tf-board-switch { width: 100%; }
+  .thai-fast-game .tabs-pill { font-size: 14px; }
+  .thai-fast-game .tf-board-section__bar { flex-wrap: wrap; }
+  .thai-fast-game .tf-entry-modes { padding: 2px 10px; }
+  .thai-fast-game .tf-entry-modes__label { flex-basis: auto; }
+  .thai-fast-game .tf-entry-modes__options { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .thai-fast-game .tf-entry-modes__btn,
+  .thai-fast-game .game-type-2,
+  .thai-fast-game .number-list__pill,
+  .thai-fast-game .thai-fast-pad__digit,
+  .thai-fast-game .tf-batch__btn,
+  .thai-fast-game .tf-combo__btn { height: 44px !important; min-height: 0 !important; }
+  .thai-fast-game .game-pills { height: 36px !important; min-height: 0 !important; }  /* 玩法列：36px（站上原本 34px），整條含內距 44px */
+  .thai-fast-game .number-list__pill { display: flex; align-items: center; justify-content: center; padding: 0 !important; }
+  .thai-fast-game .thai-fast-pad__flag { min-height: 56px !important; }
+  .thai-fast-game .tf-section-pills-viewport::after { content: ""; position: absolute; top: 0; right: 28px; bottom: 0; width: 24px; pointer-events: none; background: linear-gradient(90deg, rgba(225, 231, 236, 0), var(--Neutral-Neutral_04)); border-radius: 0; }
+}
+```
+
+## O10 開獎號碼改用設計 token
+- 調整：頭獎改主色 #0099FF，其他號碼改 --font-color #3D3D3D；規則彈窗的 Rule 範例開獎、History 結果卡同樣套用：頭獎主色、其他號碼內文色。
+```css
+/* O10 開獎號碼：用設計 token，頭獎主色、其他號碼內文色（紅色保留給賠率與警示） */
+.thai-fast-game .tf-result-cell strong { color: var(--font-color); }
+.thai-fast-game .tf-result-cell--prize strong { color: var(--color-primary); }
+.thai-result-card__prize { color: var(--color-primary); }  /* 歷史彈窗（teleport 到 body）頭獎同色 */
+/*     規則彈窗、歷史彈窗的號碼與開獎列同一套：頭獎主色、其他號碼內文色（原本各自寫死酒紅／深藍） */
+.tf-guide-draw-grid strong, .thai-result-card__tokens strong, .thai-result-card__bottom, .tf-example-step > strong { color: var(--font-color); }
+.tf-guide-draw-grid > div:first-child strong { color: var(--color-primary); }
+.thai-fast-game .tf-result-strip.is-rolling strong { color: var(--color-primary); opacity: .55; }
+```
+
+## O11 前後期切換與返回鍵區分
+- 調整：改成 ←／→ 箭頭（同首頁分類列），不加外框；停用時箭頭變淡，滑過變主色。按鈕提示「Previous / Next round」。
+```css
+/* O11 前後期切換：改用首頁分類列的 ←／→ 箭頭（只有箭頭，無外框），與返回鍵（<）區分 */
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav { width: 32px; height: 32px; margin: 0 6px; border: 0; border-radius: 0; background: transparent center / 18px no-repeat; box-shadow: none; }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav::before { display: none; }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--older { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%233D3D3D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 8H3M7 4L3 8l4 4'/%3E%3C/svg%3E"); }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--newer { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%233D3D3D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E"); }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--older:not(:disabled):hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230099FF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 8H3M7 4L3 8l4 4'/%3E%3C/svg%3E"); }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--newer:not(:disabled):hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230099FF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E"); }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--older:disabled { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23C5CCD2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 8H3M7 4L3 8l4 4'/%3E%3C/svg%3E"); }
+.thai-fast-game .tf-result-strip__pager .tf-result-strip__nav--newer:disabled { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23C5CCD2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E"); }
+```
+
+## O12 封盤狀態改用站上既有樣式
+- 調整：頁首倒數改「Awaiting Draw」紅字加鎖頭；投注區灰階不可點；封盤提示改成白底圓角卡片（紅色鎖頭、標題 Board Closed、回合與開獎倒數、下一期開放提示），本身不被調淡；開獎列顯示滾動號碼。
+```css
+/* O12 封盤：頁首改「Awaiting Draw」紅字＋鎖頭；投注區 .closed 灰階不可點；
+   封盤提示改用站上彈窗樣式（白底、16px 圓角、陰影，同確認框），浮在灰階區之上、本身不被調淡 */
+.thai-fast-game .game-title--awaiting-draw .game-title__countdown,
+.thai-fast-game .game-title--awaiting-draw .game-title__time-remaining,
+.thai-fast-game .game-title--awaiting-draw .game-title__lock { color: var(--color-danger); }
+.thai-fast-game .tf-board__sections.is-closed { opacity: 1; filter: none; }
+.thai-fast-game .tf-board__sections.is-closed .tf-board-section,
+.thai-fast-game .tfp-awaiting .tf-board-section { filter: opacity(90%) grayscale(100%); pointer-events: none; user-select: none; }
+.thai-fast-game .tf-board__closed { top: 150px; min-width: 0; width: 340px; max-width: calc(100% - 32px); padding: 22px 24px 18px; gap: 6px; border-radius: 16px; background: var(--color-white); box-shadow: 0 18px 40px #1c2d3f3d; text-align: center; }
+.thai-fast-game .tf-board__closed-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: rgba(255, 4, 79, .1); color: var(--color-danger); font-style: normal; }
+.thai-fast-game .tf-board__closed strong { order: 1; color: var(--font-color); font-size: 20px; line-height: 1.25; font-weight: 800; }
+.thai-fast-game .tf-board__closed span { order: 2; color: var(--font-color); font-size: 14px; font-weight: 600; }
+.thai-fast-game .tf-board__closed span b { color: var(--color-danger); font-variant-numeric: tabular-nums; }
+.thai-fast-game .tf-board__closed small { order: 3; color: #5b6b7b; font-size: 12px; }
+.thai-fast-game .tf-board__closed-icon { order: 0; }
+@media (max-width: 768px) { .thai-fast-game .tf-board__closed { top: 180px; width: calc(100% - 32px); padding: 18px 16px 14px; } .thai-fast-game .tf-board__closed strong { font-size: 18px; } }
+
+/* O12 封盤（手機）：頁首開獎倒數字級 */
+@media (max-width: 768px) { .thai-fast-game .game-header__mobile-time.game-title--awaiting-draw .game-title__countdown { font-size: 14px; } }
+```
+
+## O13 玩法說明改成 info 圖示＋文字連結
+- 調整：改成圓形 info 圖示＋「How to win」主色文字連結，放在同列最右；不做成按鈕，避免和 Rule／History 按鈕搶視覺；不重複玩法名稱（下方玩法列已標示）。
+```css
+/* O13 玩法說明：圓形 info 圖示＋「How to win」文字連結，放在同列最右（不做成按鈕，避免和 Rule／History 搶視覺；不重複玩法名稱） */
+.thai-fast-game .tf-board-section__bar { justify-content: space-between; }
+.thai-fast-game .tf-board-section__help { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--color-primary); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.thai-fast-game .tf-board-section__help img { width: 18px; height: 18px; }
+.thai-fast-game .tf-board-section__help:hover span { text-decoration: underline; }
+```
+
+## O14 開獎號碼字距統一為 0
+- 調整：所有開獎號碼 letter-spacing 改為 0，頭獎只靠主色突顯；Rule 範例開獎與 History 號碼一併改為 0。
+```css
+/* O14 開獎號碼字距：頭獎與其他號碼統一為 0，避免同一排鬆緊不一 */
+.thai-fast-game .tf-result-cell strong,
+.thai-fast-game .tf-result-cell--prize strong { letter-spacing: 0; }
+.thai-result-card__prize { letter-spacing: 0; }
+.tf-guide-draw-grid strong { letter-spacing: 0; }
+```
+
+## O15 號碼計數改用計數膠囊
+- 調整：數字改成淺藍底主色字膠囊（14px、高 24px、最小寬 72px，5 位數（4 位數玩法上限 10,000 筆）內寬度固定），與文字間隔 6px；0 筆時改灰底灰字，有號碼才用主色。
+```css
+/* O15 號碼計數：改用站上計數膠囊（同 Ticket Items 的 game-selected__type，高 24px、最小寬 72px 可放 5 位數），與文字間隔 6px；0 筆時灰色，有號碼才用主色 */
+.thai-fast-game .tf-batch__count { display: inline-flex; align-items: center; gap: 6px; color: #5b6b7b; font-size: 13px; font-weight: 600; }
+.thai-fast-game .tf-batch__count b { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 72px; height: 24px; padding: 0 12px; border-radius: 84px; background: rgba(62, 204, 247, 0.1); color: var(--color-primary); font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.thai-fast-game .tf-batch__count.is-empty b { background: var(--Neutral-Neutral_04, #E1E7EC); color: #5b6b7b; }
+```
+
+## O16 下拉選單圓角與內距對齊按鈕
+- 調整：泰國快彩頁的下拉選單圓角改 --br-2（8px）、內距改 4px，選中底色與邊框四周等距，和玩法列一致；只加在泰國快彩的選單，不動全站 Naive UI 主題。
+```css
+/* O16 下拉選單（開獎頻率、玩法下拉）：圓角改 --br-2（8px）、內距改 4px，與玩法列 game-pills__wrapper（8px 圓角、4px 內距）一致；原本沿用 Naive UI 預設 3px 圓角、8px 14px 內距 */
+.n-popover.tf-menu-popover { --n-border-radius: var(--br-2); --n-padding: 4px; }
+```
+
+## O17 號碼表加整列／整欄包號
+- 調整：PC：號碼表上方加一排尾數（*0–*9）、左側加一欄十位（0*–9*）、左上 All，點一下加入或移除整排；三態只用底色（全選主色、部分淺藍、未選灰，不放勾選框）。3D 作用在目前百位。手機：號碼表上方加「Quick pick」卡片（預設收合），Tens／Ending 切換＋10 個只寫數字的 44px 按鈕，部分選取時右上角顯示已選數；全選是標題列的「All」文字連結。選好後按下方「Add N entries」加入注單（見 O21）。封號不會被包進去。
+```css
+/* O17 包號鈕：拿掉勾選框，三態只用底色表示（未選灰、部分淺藍＋已選數徽章、全選主色）；手機數字鈕只寫數字，全選改成標題列的「All」文字連結 */
+.thai-fast-game .tf-bulk__ico { display: none !important; }
+.thai-fast-game .tf-bulk--table .tf-bulk__n { display: none; }  /* PC 表頭只用底色，不加徽章 */
+.thai-fast-game .tf-bulk__btn { position: relative; }
+.thai-fast-game .tf-bulk__n { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-primary); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.thai-fast-game .tf-bulk__all { flex: none; min-height: 36px; padding: 0 2px 0 6px; border: 0; background: none; color: var(--color-primary); font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.thai-fast-game .tf-bulk__all.on { color: #5b6b7b; }
+.thai-fast-game .tf-bulk--contains { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.thai-fast-game .tf-bulk--contains .tf-bulk__digits { grid-column: 1 / -1; }
+@media (max-width: 768px) { .thai-fast-game .tf-bulk--mobile .tf-bulk__digits .tf-bulk__btn, .thai-fast-game .tf-bulk--contains .tf-bulk__btn { min-height: 44px; font-size: 16px; } .thai-fast-game .tf-bulk__axis { width: 150px; } .thai-fast-game .tf-bulk__head { gap: 6px; } }
+
+/* O17 包號（2D／3D 號碼表）：PC 在號碼表加一排「欄」（同個位）、一欄「列」（同十位）與左上全選，一次加入或移除 10／100 個號碼；
+   手機改為「Tens／Ending」切換＋10 個數字鈕（44px）。
+   取代 2D 直選原本的 FIX FRONT／FIX BACK 兩排；2D Tod 不分前後，改為一排「Contains digit」三態鈕（重號不可選、不會被包進去）。三態：全選主色、部分淺藍、未選灰；目前選取數用 O15 計數膠囊 */
+.thai-fast-game .tf-bulk--table { display: grid; grid-template-columns: 64px repeat(10, minmax(0, 1fr)); gap: 8px; }
+.thai-fast-game .tf-bulk__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--br-2); background: var(--Neutral-Neutral_04, #E1E7EC); color: #5b6b7b; font-family: inherit; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; curso
+.thai-fast-game .tf-bulk__btn:disabled { cursor: not-allowed; opacity: .6; }
+.thai-fast-game .tf-bulk__btn.is-part { background: rgba(62, 204, 247, 0.1); color: var(--color-primary); }
+.thai-fast-game .tf-bulk__btn.is-all { background: var(--color-primary); color: #fff; }
+.thai-fast-game .tf-bulk__ico { display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 4px; }
+.thai-fast-game .tf-bulk__ico svg { width: 12px; height: 12px; }
+.thai-fast-game .tf-bulk__btn.is-all .tf-bulk__ico { border-color: #fff; }
+.thai-fast-game .tf-bulk__foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.thai-fast-game .tf-bulk__foot .tf-batch__count { margin-right: auto; }
+.thai-fast-game .tf-bulk--mobile { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border: 1px solid var(--Neutral-Neutral_04); border-radius: var(--br-2); background: #fbfcfd; }
+.thai-fast-game .tf-bulk__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.thai-fast-game .tf-bulk__title { color: #5b6b7b; font-size: 13px; font-weight: 700; }
+.thai-fast-game .tf-bulk__axis { width: 184px; }
+.thai-fast-game .tf-bulk__axis .tabs-pill { padding: 8px 10px; font-size: 13px; }
+.thai-fast-game .tf-bulk__digits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.thai-fast-game .tf-bulk--mobile .tf-bulk__btn { min-height: 44px; font-size: 14px; }
+.thai-fast-game .tf-bulk--contains { display: grid; gap: 10px; margin-bottom: 16px; padding: 12px; border: 1px solid var(--Neutral-Neutral_04); border-radius: var(--br-2); background: #fbfcfd; }
+.thai-fast-game .tf-bulk--contains .tf-bulk__digits { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.thai-fast-game .tf-bulk--contains .tf-bulk__btn { min-height: 36px; font-size: 14px; }
+@media (max-width: 768px) { .thai-fast-game .tf-bulk--contains .tf-bulk__digits { grid-template-columns: repeat(5, minmax(0, 1fr)); } .thai-fast-game .tf-bulk--contains .tf-bulk__btn { min-height: 44px; } }
+```
+
+## O18 注單卡預設精簡，More details 看完整選號
+- 調整：卡片預設只顯示：玩法、注數 · 賠率 · 每注金額（逐注改價時顯示 custom prices）、整組刪除，以及「More details」。展開後顯示完整資訊：一次產生多注的選法（如 Double digit 5 6 · Single digits 7 8 9 → 6 bets，可整批刪除）和全部號碼（各自可刪，逐注改價時附金額）。拿掉位數拆解、Entries、編號與每注「-」。手機注單抽屜用同一套卡片，逐注改價表收在「Edit amount for each bet」。
+```css
+/* O18 注單卡：預設只顯示玩法、注數、賠率與每注金額，「More details」展開才看選法與全部號碼；展開內容——自動產生的（Auto sets、Tod、包號、FIX）顯示輸入與注數；逐一點選的號碼橫排小膠囊，超過 8 個收合成 +N；
+   拿掉位數拆解、Entries 列、編號與每注「-」；標題列：玩法 · 注數 · 賠率 · 整組刪除；逐注改價時才標「Custom price per bet」。手機注單抽屜（Enter Price）用同一套卡片，逐注改價表收在「Edit amount for each bet」。
+   抽屜是 teleport 到 body 的，所以選擇器不加 .thai-fast-game 前綴 */
+.tf-slip-card > header { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 0; }
+.tf-slip-card__title { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.tf-slip-card > header strong { min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.tf-slip-card__meta { color: #5b6b7b; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tf-slip-card__gen { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 4px 6px 8px; border-radius: var(--br-2); background: var(--color-white); font-size: 12px; line-height: 1.4; }
+.tf-slip-card__srcs { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.tf-slip-card__src { color: var(--color-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tf-slip-card__src em { margin-right: 4px; color: #5b6b7b; font-style: normal; font-weight: 600; }
+.tf-slip-card__count { color: var(--font-color); font-weight: 700; white-space: nowrap; }
+.tf-slip-card__x, .tf-slip-chip button { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--Neutral-Neutral_02, #818991); font-size: 14px !important; line-height: 1; cursor: pointer; }
+.tf-slip-card__nums { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tf-slip-chip { display: inline-flex; align-items: center; gap: 1px; height: 24px; padding: 0 3px 0 8px; border-radius: 12px; background: var(--color-white); color: var(--color-primary); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tf-slip-card__more { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--color-primary); font-size: 12px !important; font-weight: 600; cursor: pointer; }
+.tf-slip-card__chev { line-height: 1; transition: transform .2s; }
+.tf-slip-card__chev.open { transform: rotate(180deg); }
+.tf-slip-card__detail { display: grid; gap: 6px; margin-top: 2px; }
+.tf-slip-card__detail .tf-slip-card__nums { max-height: 220px; margin-top: 0; overflow: auto; overscroll-behavior: contain; }
+.tf-slip-chip small { margin-left: 4px; color: #5b6b7b; font-size: 11px; font-weight: 600; }
+.tf-slip-card__note { margin: 6px 0 0; color: #5b6b7b; font-size: 12px; }
+.tf-slip-cards { margin-bottom: 8px; }
+.tf-slip-each { display: block; margin: 0 auto 12px; padding: 4px 8px; border: 0; background: none; color: var(--color-primary); font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+@media (max-width: 768px) { .tf-slip-chip { height: 32px; padding-left: 10px; font-size: 14px; } .tf-slip-card__x, .tf-slip-chip button { width: 28px; height: 28px; } .tf-slip-card__more { height: 32px; } }
+```
+
+## O19 規則／歷史彈窗拿掉開發說明、號碼大小一致
+- 調整：拿掉說明句與筆數膠囊，標題「Draw results」直接接搜尋與結果卡；2D Lower 號碼改成和 Front 3／Last 3 Lower 一樣的白底小框 18px，號碼字距統一為 0。 Rule 分頁拿掉開頭介紹卡，直接從範例開獎開始。
+```css
+/* O19 歷史彈窗：拿掉像開發筆記的說明句與「N results loaded」計數，標題直接接搜尋與結果；2D Lower 號碼與其他下注區號碼同大小 */
+.lottery-history--thai .lottery-history__intro p,
+.lottery-history--thai .lottery-history__intro > span { display: none; }
+/*     Rule 分頁：拿掉開頭的「Thai Fast, explained」介紹卡，直接從範例開獎開始 */
+.tf-rule-hero { display: none; }
+/*     2D Lower 號碼與 Front 3／Last 3 相同：白底小框 18px，不再單獨放大；號碼字距統一 0（同 O14） */
+.thai-result-card__bottom { display: inline-block; padding: 3px 6px; border: 1px solid rgb(220, 229, 238); border-radius: 5px; background: #fff; font-size: 18px; font-weight: 650; letter-spacing: 0; }
+.thai-result-card__tokens strong { letter-spacing: 0; }
+```
+
+## O20 手機投注區精簡
+- 調整：① 上／下注區切換用下拉（見 O1），和 How to win 連結同一列；② 輸入方式按鈕樣式同 PC（白底框線、選中淺藍底主色框），一列等分；③ 圖例只在有變賠或封號號碼時顯示；④ 百位 000–900 改單排橫向滑動；⑤ Quick pick／Contains digit 預設收合成一行；⑥ 區塊間距 16→12px。3D 號碼表的第一排號碼從約 1,000px 提前到約 700px。
+```css
+/* O20 手機投注區精簡（號碼表提早出現在第一屏）：
+   ① How to win 連結和上／下注區切換同一列；② 輸入方式按鈕樣式同 PC，一列等分；③ 圖例只在有變賠或封號時顯示（Vue 條件）；
+   ④ 百位 000–900 改單排橫向滑動；⑤ Quick pick／Contains digit 預設收合；⑥ 區塊間距 16→12px */
+@media (max-width: 768px) {
+  .thai-fast-game .tf-board-section__bar { flex-wrap: nowrap; gap: 8px; }
+  .thai-fast-game .tf-board-switch { flex: 1 1 auto; width: auto; min-width: 0; }
+  .thai-fast-game .tf-board-section__help { flex: none; margin-left: 0; font-size: 13px; }
+  .thai-fast-game .tf-entry-modes { margin-bottom: 12px; }
+  .thai-fast-game .tf-entry-modes__row { gap: 6px; padding: 6px 0; }
+  .thai-fast-game .tf-entry-modes__options { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .thai-fast-game .tf-entry-modes__btn { height: 40px; padding: 0 4px; font-size: 13px; white-space: nowrap; }  /* 按鈕樣式同 PC（白底框線、選中淺藍底主色框），只改成一列等分 */
+  .thai-fast-game .choose-input__wrapper { height: 44px; margin-bottom: 12px; }
+  .thai-fast-game div:has(> .number-list-type__wrapper) { height: auto !important; overflow: visible !important; margin-bottom: 12px !important; }
+  .thai-fast-game .number-list-type__wrapper { display: flex !important; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .thai-fast-game .number-list-type__wrapper > * { flex: 0 0 64px; scroll-snap-align: start; }
+  .thai-fast-game .tf-bulk--mobile, .thai-fast-game .tf-bulk--contains { gap: 10px; margin-bottom: 12px; padding: 0 12px; }
+  .thai-fast-game .tf-bulk--mobile > :last-child, .thai-fast-game .tf-bulk--contains > :last-child { margin-bottom: 12px; }
+  .thai-fast-game .tf-bulk__head { min-height: 44px; }
+  .thai-fast-game .tf-bulk--mobile > .tf-bulk__head:last-child, .thai-fast-game .tf-bulk--contains > .tf-bulk__toggle:last-child { margin-bottom: 0; }
+  .thai-fast-game .tf-bulk__toggle { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+  .thai-fast-game .tf-bulk--contains > .tf-bulk__toggle { width: 100%; }
+  .thai-fast-game .tf-bulk__chev { color: var(--color-primary); font-size: 16px; line-height: 1; transition: transform .2s; }
+  .thai-fast-game .tf-bulk__chev.open { transform: rotate(180deg); }
+}
+```
+
+## O21 所有輸入方式都先選、再按 Add
+- 調整：號碼表（含包號、Find Number、Big／Small 快選）、Position、Sum 選項改成先放進「N entries ready to add」，按「Add N entries」才進注單，Clear 清掉這次的選擇。包號的來源一併帶進注單卡（O18）。
+```css
+/* O21 號碼表、Position、Sum／2-Sided 選項：點選先進「N entries ready to add」，按 Add 才進注單，和 Type numbers、Auto sets、Tod 一致（不再點了就直接加入） */
+.thai-fast-game .tf-draft__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin-top: 16px; grid-column: 1 / -1; }
+.thai-fast-game .tf-draft__actions .tf-combo__count { flex: 1 1 auto; min-width: 0; }
+.thai-fast-game .tf-draft__actions .tf-combo__btn { flex: none; min-width: 120px; }
+```
+
+## O22 投注動作列統一
+- 調整：全部改成同一列：左邊待加入數量，右邊 Clear＋「Add N entries」，按鈕同高 40px、最小寬 120px、8px 圓角；手機數量獨佔一行，兩顆按鈕各半、高 44px。
+```css
+/* O22 投注動作列統一：所有輸入方式（Type numbers、Auto sets、Tod、號碼表、Straight Set、Run、2-Sided、Sum）都是「左：待加入數量／右：Clear＋Add」，
+   按鈕同高 40px、最小寬 120px、8px 圓角；手機數量獨佔一行、兩顆按鈕各半 */
+.thai-fast-game .thai-fast-pad__actions, .thai-fast-game .tf-combo__actions, .thai-fast-game .tf-batch__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.thai-fast-game .thai-fast-pad__actions .tf-pad-count { flex: 1 1 auto; min-width: 0; text-align: left; }
+.thai-fast-game .thai-fast-pad__clear, .thai-fast-game .thai-fast-pad__add, .thai-fast-game .tf-combo__btn, .thai-fast-game .tf-batch__actions .tf-batch__btn { flex: none !important; width: auto !important; min-width: 120px; height: 40px !important; padding: 0 16px !important; border-radius: var(--br-2) !important; font-size: 14px !important; font-weight: var(--font-weight-bold); }
+@media (max-width: 768px) {
+  .thai-fast-game .thai-fast-pad__actions .tf-pad-count, .thai-fast-game .tf-combo__actions .tf-combo__count, .thai-fast-game .tf-batch__actions .tf-batch__count { flex: 1 1 100%; margin-right: 0; }
+  .thai-fast-game .thai-fast-pad__clear, .thai-fast-game .thai-fast-pad__add, .thai-fast-game .tf-combo__btn, .thai-fast-game .tf-batch__actions .tf-batch__btn { flex: 1 1 0 !important; min-width: 0; height: 44px !important; }
+}
+```
+
+## O23 Straight Set 改用站上數字鍵盤
+- 調整：改用 Numpad：號碼格數取勾選玩法中最長的位數（Last 4 Top 時 4 格），第 3、4 格為選填（虛線框），2 位即可加入；保留 Lucky number 與 3×4 鍵盤（刪除鍵佔兩格高，不放 Clear，改用下方動作列的 Clear）；鍵盤下方顯示各玩法注數與 Add N entries。PC 也可直接用實體鍵盤輸入。尺寸比站上預設縮小，避免佔滿面板：PC 鍵盤限寬 360px 置中、號碼格 56px、按鍵與 Lucky 40px；手機號碼格 48px、按鍵 44px。
+```css
+/* O23 Straight Set 改用站上 Numpad（號碼格＋Lucky number＋3×4 鍵盤），取代單行輸入框：格數取勾選玩法中最長的位數，
+   第 3、4 格是選填（2 位即可加入 Last 2 Top），空著時用虛線框表示；鍵盤下方接 O22 的動作列；鍵盤拿掉 Clear 鍵避免和動作列的 Clear 重複，刪除鍵改佔兩格高；
+   尺寸縮小：PC 鍵盤限寬 360px 置中、號碼格 56px、按鍵 40px、Lucky 40px；手機號碼格 48px、按鍵 44px（觸控下限）*/
+.thai-fast-game .tf-numpad .numpad-input--optional { background: #fff; box-shadow: none; outline: 2px dashed var(--Neutral-Neutral_04, #E1E7EC); outline-offset: -2px; }
+.thai-fast-game .tf-numpad__slots:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 12px; }
+.thai-fast-game .tf-numpad__slots { margin-bottom: 12px; }
+.thai-fast-game .tf-numpad .numpad-input { width: 56px; height: 56px; font-size: 32px; }
+.thai-fast-game .tf-numpad .numpad-lucky-btn, .thai-fast-game .tf-numpad .numpad-number__wrapper { max-width: 360px; margin-left: auto; margin-right: auto; }  /* PC 不撐滿面板，與號碼格同欄置中 */
+.thai-fast-game .tf-numpad .numpad-lucky-btn { height: 40px; margin-bottom: 12px; font-size: 15px; box-shadow: 0 -3px 0 1px #0003 inset; }
+.thai-fast-game .tf-numpad .numpad-lucky-btn svg { width: 18px; height: 18px; }
+.thai-fast-game .tf-numpad .numpad-number__wrapper { gap: 8px; margin-bottom: 12px; }
+.thai-fast-game .tf-numpad .numpad-number__container { height: 40px; font-size: 16px; border-radius: var(--br-2); }
+.thai-fast-game .tf-numpad .numpad-number__container.blankSpace { grid-row: span 2; height: auto; border-bottom-width: 3px; }  /* 鍵盤不放 Clear（動作列已有），刪除鍵佔兩格高 */
+.thai-fast-game .tf-numpad .thai-fast-pad__preview { margin: 0 0 12px; }
+@media (max-width: 768px) { .thai-fast-game .tf-numpad { padding: 12px; } .thai-fast-game .tf-numpad .numpad-input { width: 48px; height: 48px; font-size: 24px; } .thai-fast-game .tf-numpad .numpad-lucky-btn, .thai-fast-game .tf-numpad .numpad-number__wrapper { max-width: none; } .thai-fast-game .tf-numpad .numpad-number__container { height: 44px; font-size: 17px; } }
+```
+
+## O24 泰國快彩 icon 角標調整
+- 調整：拿掉時鐘頂部白色凸起；角標寬度依文字計算，角標放大（高 11.6、字級 8.2，viewBox 30 單位），左右各留 3.6 內距，靠右對齊不出界；時鐘上移 1.6 讓出空間；角標改站上主色 #0099FF 底、白字、1.2 白邊（與頁首開獎頻率按鈕同色，和國旗的深藍分得開）。三種頻率 30S／1M／90S 共用同一畫法。
+
+=====
+// Thai Fast UI check — paste the whole file into javascript_tool. Returns one JSON object.
+// Measures the 393px iframe (#m393) when it exists, otherwise the page itself.
+(() => {
+  const F = document.getElementById('m393');
+  const d = F ? F.contentDocument : document, W = F ? F.contentWindow : window;
+  const $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
+  const vis = (el) => el && el.getClientRects().length > 0 && W.getComputedStyle(el).visibility !== 'hidden';
+  const sz = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height) };
+  const st = (el, ...p) => el ? Object.fromEntries(p.map((k) => [k, W.getComputedStyle(el)[k]])) : null;
+  const txt = (el) => el ? el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : null;
+  const leaf = (re) => $$('*').find((e) => !e.children.length && re.test(e.textContent.trim()) && vis(e));
+  const btns = $$('.thai-fast-game button').filter(vis);
+  const r = { width: W.innerWidth, game: !!$('.thai-fast-game') };
+
+  // O1 / O13 header row
+  r.O1 = { switch: sz($('.tf-board-switch')), switchVisible: vis($('.tf-board-switch')), select: vis($('.tf-board-select')) ? sz($('.tf-board-select')) : null,
+    active: txt($('.tf-board-switch .tabs-pill.active')) || txt($('.tf-board-select')), activeStyle: st($('.tf-board-switch .tabs-pill.active'), 'backgroundColor', 'color') };
+  const help = $('.tf-board-section__help');
+  r.O13 = help ? { tag: help.tagName, text: txt(help), size: sz(help), ...st(help, 'color', 'fontSize') } : null;
+  // O2 entry modes
+  r.O2 = { card: st($('.tf-entry-modes'), 'borderTopStyle', 'backgroundColor', 'borderRadius', 'marginBottom'),
+    labels: $$('.tf-entry-modes__label').filter(vis).map((e) => txt(e) + ' ' + W.getComputedStyle(e).fontSize + ' ' + W.getComputedStyle(e).color),
+    btns: $$('.tf-entry-modes__btn').filter(vis).map((b) => txt(b) + ':' + sz(b) + (b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true' ? '*' : '')) };
+  // O3 secondary text
+  r.O3 = $$('.tf-batch__hint,.tf-combo__hint,.tf-combo__count,.thai-fast-pad__hint,.bet-option-pad__explanation,.bet-option-pad__hint,.tf-number-legend').filter(vis)
+    .map((e) => e.className.split(' ')[0] + ' ' + W.getComputedStyle(e).color + ' ' + W.getComputedStyle(e).fontSize + ' op' + W.getComputedStyle(e).opacity);
+  // O4 disabled buttons
+  r.O4 = btns.filter((b) => b.disabled).slice(0, 6).map((b) => txt(b) + ' bg ' + W.getComputedStyle(b).backgroundColor + ' fg ' + W.getComputedStyle(b).color + ' op' + W.getComputedStyle(b).opacity);
+  // O5 single option grid
+  r.O5 = $$('.bet-option-pad__grid--1').filter(vis).map((g) => sz(g) + ' child ' + sz(g.firstElementChild));
+  // O6 / O7 payout + closed table
+  r.O6 = { payoutCards: $$('.game-payout-card').filter(vis).length, rateCards: $$('.tf-rate-card').filter(vis).length, showAll: txt(btns.find((b) => /Show (all|fewer)/i.test(b.textContent))) };
+  r.O7 = txt($('.tf-closed-empty')) || ('rows:' + $$('.closed-number tr, .game-closed-number tr').length);
+  // O9 mobile touch targets
+  r.O9 = { pills: st($('.game-pills'), 'height'), pillBtn: sz($('.tf-section-pills-viewport .tabs-pill, .tf-section-pills-viewport button')),
+    fade: (() => { const v = $('.tf-section-pills-viewport'); return v ? W.getComputedStyle(v, '::after').backgroundImage.slice(0, 40) : null })(),
+    heights: [...new Set($$('.tf-batch__btn,.tf-combo__btn,.thai-fast-pad__digit,.number-list__pill,.tf-actions__btn,.game-type-2').filter(vis).map((b) => b.className.split(' ')[0] + ':' + Math.round(b.getBoundingClientRect().height)))] };
+  // O10 / O14 result strip
+  r.O10 = $$('.tf-result-cell strong').filter(vis).map((s) => txt(s) + ' ' + W.getComputedStyle(s).color + ' ls ' + W.getComputedStyle(s).letterSpacing);
+  r.O11 = $$('.tf-result-strip__nav').map((b) => (b.getAttribute('aria-label') || '') + ' dis=' + b.disabled + ' border ' + W.getComputedStyle(b).borderTopWidth);
+  // O15 / O22 / O25 actions + input
+  const cnt = $('.tf-batch__count');
+  r.O15 = cnt ? { cls: cnt.className, visible: vis(cnt), pill: st(cnt.lastElementChild, 'backgroundColor', 'color', 'height', 'minWidth', 'fontSize'), gap: W.getComputedStyle(cnt).columnGap } : null;
+  r.O22 = $$('.tf-actions').filter(vis).map((a) => ({ count: txt($('.tf-actions__count', a)), countVisible: vis($('.tf-actions__count', a)), btns: $$('button', a).filter(vis).map((b) => txt(b) + ':' + sz(b) + ' r' + W.getComputedStyle(b).borderRadius) }));
+  r.O25 = $('.tf-batch__input') ? sz($('.tf-batch__input')) : null;
+  // O17 / O20 / O21 / O23 grid tools
+  r.O17 = { bulk: $$('.tf-bulk').filter(vis).map((b) => b.className), bulkBtns: $$('.tf-bulk__btn,.tf-bulk__all').filter(vis).length,
+    pressed: [...new Set($$('.tf-bulk__btn,.tf-bulk__all').filter(vis).map((b) => b.getAttribute('aria-pressed')))] };
+  r.O20 = { legend: vis($('.tf-number-legend')), toggles: $$('.tf-bulk__toggle').filter(vis).map((t) => txt(t) + ' expanded=' + t.getAttribute('aria-expanded')),
+    hundreds: (() => { const h = $('.tf-hundreds, .number-list-type__wrapper'); return h ? st(h, 'display', 'flexWrap', 'overflowX') : null })() };
+  r.O23 = { numpad: vis($('.tf-numpad, .numpad-container')), cells: $$('.numpad-input, .numpad-number__wrapper input').filter(vis).length };
+  r.closed = { board: vis($('.tf-board__closed')), text: txt($('.tf-board__closed')), sectionFilter: st($('.tf-board-section'), 'filter', 'pointerEvents') };
+  r.buttonsText = btns.slice(0, 40).map((b) => txt(b)).filter(Boolean);
+  return r;
+})()

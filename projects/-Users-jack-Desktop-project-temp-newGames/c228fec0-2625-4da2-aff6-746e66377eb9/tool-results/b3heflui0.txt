@@ -1,0 +1,1169 @@
+<template>
+    <div class="ph-game-layout">
+        <div class="ph-game">
+            <div v-if="isKenoTab && !isDesktop" class="flex items-center mb-2">
+              <BaseTabs
+                :key="lottoTabsKey"
+                :data="tabs"
+                class1="flex-1"
+                @changeTab="listenChangeTab"
+                class="ml-[7px] mr-[7px] md:mr-0 md:ml-0 flex-1"
+              />
+              <!-- 路圖切換鈕的 teleport 目標；只有 Combinations 會有元件填進來 -->
+              <div id="keno-road-map-toggle" class="shrink-0" />
+            </div>
+            <BaseTabs
+                v-else
+                :key="lottoTabsKey"
+                :data="tabs"
+                class1="flex-1"
+                @changeTab="listenChangeTab"
+                class="md:mb-4 mb-2 ml-[7px] mr-[7px] md:mr-0 md:ml-0"
+            />
+            <div class="ph-play-style">
+                <TabWrapper
+                    v-if="!disabledShowTabWrapper"
+                    :model-value="selectedPlayStyleGroup"
+                    :option-list="playStyleGroupOptions"
+                    wrapper-class="ph-play-style__groups"
+                    scroll-class="ph-play-style__group-scroll"
+                    inner-class="ph-play-style__group-inner"
+                    tab-class="ph-play-style__group-tab"
+                    active-class="ph-play-style__group-tab--active"
+                    active-action-class="ph-play-style__group-action"
+                    show-active-action
+                    @update:modelValue="handlePlayStyleGroupChange"
+                    @active-action-click="handlePlayStyleArrowClick"
+                    @active-tab-click="handlePlayStyleArrowClick"
+                />
+                <PlayStyleOptions
+                    v-if="!isFanTanTab && !isKenoTab"
+                    ref="playStyleOptionsRef"
+                    v-model="selectedPlayStyle"
+                    :options="currentPlayStyles"
+                />
+                <OddsComponent v-if="!isFanTanTab && !(isKenoTab && !isKenoPick)" :odds-value="displayOddsValue" />
+                <BetPlaceComponent
+                    :digit-count="digitCount"
+                    :position-labels="positionLabels"
+                    :result-number-count="resultNumberCount"
+                    :play-style="selectedPlayStyle"
+                    :bet-options="selectedGame?.betOptions"
+                    :is-fan-tan="isFanTanTab"
+                    :keno-winning-option-ids="kenoWinningOptionIds"
+                    :keno-latest-sum="kenoLatestSum"
+                    :keno-latest-draw-key="kenoLatestDrawKey"
+                    :command="betPlaceCommand"
+                    @change="handleBetPlaceChange"
+                />
+                <BetSummaryComponent
+                    v-if="shouldShowInlineBetSummary"
+                    ref="betSummaryRef"
+                    v-model:stake="stake"
+                    :selection-data="betSelection"
+                    :play-style="selectedPlayStyle"
+                    :odds-value="currentOddsValue"
+                    :bet-amounts="betAmounts"
+                    :is-submitting="isSubmittingBet"
+                    :show-lucky-number="showLuckyNumber"
+                    :show-stake="!betSelection.amountLocked"
+                    :sync-stake-to-rows="isKenoTab && isDesktop"
+                    :keno-compact="isKenoCombinationsBar"
+                    @generate-lucky-number="handleGenerateLuckyNumber"
+                    @reset-selection="handleResetSelection"
+                    @confirm-bet="submitPhBet"
+                    @amounts-change="handleBetAmountsChange"
+                    @set-row-amount="handleSetRowAmount"
+                />
+                         <ClosedNumber :selectedGame="selectedGame" />
+            </div>
+   
+        </div>
+        <BetCartComponent
+            v-if="shouldShowBetCart && isDesktop"
+            v-model:stake="stake"
+            :digit-count="digitCount"
+            :selection-data="currentBetCartSelection"
+            :play-style="selectedPlayStyle"
+            :odds-value="currentOddsValue"
+            :sync-stake-to-rows="isKenoTab"
+            @remove-item="handleRemoveCartItem"
+            @remove-all="handleClearCart"
+            @close="handleCloseBetCart"
+            @buy-now="handleBuyNow"
+            @amounts-change="handleBetAmountsChange"
+            @set-row-amount="handleSetRowAmount"
+        />
+        <BetCartDrawer
+            v-if="shouldRenderBetCart && !isDesktop"
+            v-model="isBetCartVisible"
+            v-model:stake="stake"
+            :digit-count="digitCount"
+            :selection-data="currentBetCartSelection"
+            :play-style="selectedPlayStyle"
+            :odds-value="currentOddsValue"
+            :sync-stake-to-rows="isKenoTab"
+            @remove-item="handleRemoveCartItem"
+            @remove-all="handleClearCart"
+            @close="handleCloseBetCart"
+            @buy-now="handleBuyNow"
+            @amounts-change="handleBetAmountsChange"
+            @set-row-amount="handleSetRowAmount"
+        />
+        <BetSummaryComponent
+            v-if="shouldShowHiddenBetSummary"
+            ref="betSummaryRef"
+            class="ph-game__hidden-summary"
+            v-model:stake="stake"
+            :selection-data="regularCartSelection"
+            :play-style="selectedPlayStyle"
+            :odds-value="currentOddsValue"
+            :bet-amounts="betAmounts"
+            :is-submitting="isSubmittingBet"
+            @generate-lucky-number="handleGenerateLuckyNumber"
+            @reset-selection="handleResetSelection"
+            @confirm-bet="submitPhBet"
+        />
+    </div>
+</template>
+<script setup>
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import { BaseTabs } from "@/components/base";
+import TabWrapper from "@/components/tab/index.vue";
+import PlayStyleOptions from "./components/play-style-options.vue";
+import OddsComponent from "./components/odds.vue";
+import BetPlaceComponent from "./components/bet-place.vue";
+import { getLotteryKenoWinningOptionIds, getLotteryPreviousPeriod, isAwaitingDrawWindow, isPhTwoDigitLotto } from "@/utils/lottery-display.js";
+import BetSummaryComponent from "./components/bet-summary.vue";
+import BetCartComponent from "./components/bet-cart.vue";
+import BetCartDrawer from "./components/bet-cart-drawer.vue";
+import { useLotteryStore, useAccountStore, useAppStore } from "@/stores";
+import { isDesktop, useAppMessage } from "@/hooks";
+import { placeBet, getListHotNumber } from "@/api/lottery";
+import ClosedNumber from "../closed-number/index.vue";
+import { PH_BET_ODDS_KEY, useHotNumber } from "./composables/useHotNumber";
+import { PortalDomELSymbol } from "./composables/usePortal";
+import { formatInvalidEntriesPreview, isAmountDrivenOutsideRow, isAmountLockedRow } from "./composables/betPlace/helpers";
+import { capToMaxBet, halfOdds } from "@/utils/format";
+
+import { useI18n } from "vue-i18n";
+import Swal from "sweetalert2";
+import router from "@/router";
+import errorCodeMap from "@/js/errorCodeMap";
+import { isPartialPlaced, partialPlacedHtml } from "@/js/partialPlaced";
+
+import { getLottoGameTabName, getLottoModel } from "@/constants/ph/gameModel";
+
+const playStyleGroupOrder = ["exact", "any"];
+
+const lotteryStore = useLotteryStore();
+const accountStore = useAccountStore();
+const appStore = useAppStore();
+const { t } = useI18n();
+const message = useAppMessage();
+const { getHotState } = useHotNumber();
+const emit = defineEmits(["mobile-cart-state-change"]);
+
+const lottoGames = computed(() => getLottoModel(lotteryStore.lotteryDetail));
+const tabs = computed(() => lottoGames.value.map((item) => ({
+  name: getLottoGameTabName(lotteryStore.lotteryDetail, item),
+  id: item.id,
+})));
+const lottoTabsKey = computed(() => tabs.value.map((tab) => tab.id).join("|"));
+const selectedTab = ref(null);
+const selectedPlayStyleGroup = ref("exact");
+const selectedPlayStyle = ref(null);
+const stake = ref(1);
+const betSelection = ref({
+  groups: [],
+  combinations: [],
+});
+const regularSelectionsByPlayStyle = ref({});
+const isBetCartVisible = ref(false);
+const isFooterBetCartVisible = ref(false);
+const isSubmittingBet = ref(false);
+const betAmounts = ref({});
+const betPlaceCommand = ref(null);
+const betSummaryRef = ref(null);
+const playStyleOptionsRef = ref(null);
+const oddsRateChangesByPlayStyle = ref({});
+const oddsRateChangesByBetKey = ref({});
+
+const selectedGame = computed(() => (
+  lottoGames.value.find((item) => item.id === selectedTab.value?.id) || lottoGames.value[0]
+));
+const digitCount = computed(() => (
+  selectedGame.value?.digitCount || Number.parseInt(selectedGame.value?.id, 10) || 0
+));
+const positionLabels = computed(() => (
+  selectedPlayStyle.value?.positionLabels || selectedGame.value?.positionLabels || []
+));
+const resultNumberCount = computed(() => selectedGame.value?.resultNumberCount || 0);
+const playStyleGroups = computed(() => {
+  const playStyle = selectedGame.value?.playStyle || {};
+  const orderedGroups = playStyleGroupOrder.filter((group) => playStyle[group]?.length);
+  const extraGroups = Object.keys(playStyle).filter((group) => !playStyleGroupOrder.includes(group));
+
+  return [...orderedGroups, ...extraGroups];
+});
+const playStyleGroupOptions = computed(() => (
+  playStyleGroups.value.map((group) => ({
+    id: group,
+    label: getPlayStyleGroupDisplayLabel(group),
+  }))
+));
+const currentPlayStyles = computed(() => (
+  selectedGame.value?.playStyle?.[selectedPlayStyleGroup.value] || []
+));
+const currentOddsValue = computed(() => (
+  selectedPlayStyle.value?.payoutRate ?? selectedPlayStyle.value?.betOdd ?? null
+));
+const displayOddsValue = computed(() => (
+  oddsRateChangesByPlayStyle.value[selectedPlayStyle.value?.id] ?? currentOddsValue.value
+));
+const isRegularPlayStyle = computed(() => selectedPlayStyle.value?.type === "regular");
+const isOneDigitExactRegular = computed(() => (
+  digitCount.value === 1
+  && selectedPlayStyle.value?.type === "regular"
+  && selectedPlayStyle.value?.id === "1D_POSITION"
+));
+const isResultNumberOneDigitAnyRegular = computed(() => (
+  digitCount.value === 1
+  && resultNumberCount.value > 0
+  && selectedPlayStyleGroup.value === "any"
+  && selectedPlayStyle.value?.type === "regular"
+));
+const isBSOE = computed(() => selectedPlayStyle.value?.id === "BSOE");
+const isFanTanTab = computed(() => selectedGame.value?.id === "FAN_TAN");
+const isKenoTab = computed(() => selectedGame.value?.id.includes("KENO"));
+const isKenoPick = computed(() => selectedGame.value?.id.toLowerCase().includes("pick"));
+// 上一期期號：五行脈衝、Latest 小標用它判斷「開出新的一期」。
+// 不能只看 won 有沒有從 false 變 true——同一個元素連開兩期時 won 一直是 true，動畫不會重播。
+const kenoLatestDrawKey = computed(() => String(getLotteryPreviousPeriod(lotteryStore)?.issueNumber || ""));
+
+// IB-620：封盤（betEndTime）之後到新的開獎結果進來之前，上一期的 Latest 狀態先拿掉
+// （注區 Latest 小標、五行呼吸光暈、刻度軸落點）。分兩段：
+// 1. 封盤到換期：封盤那一刻記下這期的期號，還在這期就藏著。
+//    不用 isAwaitingDrawWindow：它在 computed 裡讀 Date.now()，時間到了 computed 不會自己重算
+// 2. 換期後：看 store 的「最新開獎還在拉」flag（只有 WS 模式會設，PENDING_SETTLE 後拉回資料就移除）。
+//    API 模式沒有 flag，換期後就顯示手上的 previousPeriod（可能是舊的），不輪詢後端
+// 拉回來的上期期號變了，五行脈衝會跟著播；沒變就只把 Latest 放回來
+const kenoClosedPeriodId = ref(null);
+let kenoBetCloseTimer = null;
+const hideKenoLatestUntilNextDraw = () => {
+  kenoClosedPeriodId.value = lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId ?? null;
+};
+watch(
+  () => [isKenoTab.value, lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId, lotteryStore.lotteryDetail?.lotteryPeriod?.betEndTime],
+  ([isKeno, , betEndTime]) => {
+    window.clearTimeout(kenoBetCloseTimer);
+    if (!isKeno || !betEndTime) return;
+
+    const delay = Number(betEndTime) - Date.now();
+    if (delay > 0) {
+      kenoBetCloseTimer = window.setTimeout(hideKenoLatestUntilNextDraw, delay);
+      return;
+    }
+    // 進頁面時已經封盤、還在等開獎
+    if (isAwaitingDrawWindow(lotteryStore.lotteryDetail)) hideKenoLatestUntilNextDraw();
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => window.clearTimeout(kenoBetCloseTimer));
+const isKenoLatestHidden = computed(() => {
+  const detail = lotteryStore.lotteryDetail;
+  if (detail?.isLatestResultPending) return true;
+  return kenoClosedPeriodId.value !== null && kenoClosedPeriodId.value === detail?.lotteryPeriod?.lotteryPeriodId;
+});
+
+// 上一期開出的注區（設計稿的「得獎」狀態）。開獎結果 map 的 key/value 直接組成注區 id，
+// 和 header 彩果標籤同一份資料，兩邊不會不同步。
+const kenoWinningOptionIds = computed(() => (
+  getLotteryKenoWinningOptionIds(!isKenoLatestHidden.value ? getLotteryPreviousPeriod(lotteryStore)?.result : null)
+));
+
+// 上一期總和：有 KENO_SUM 用它，沒有就把 20 顆號碼加起來；Latest 藏起來時和取不到號碼時回 null（不畫落點）
+const kenoLatestSum = computed(() => {
+  if (isKenoLatestHidden.value) return null;
+  const previousPeriod = getLotteryPreviousPeriod(lotteryStore);
+  const reportedSum = Number(previousPeriod?.result?.KENO_SUM);
+  if (previousPeriod?.result?.KENO_SUM != null && Number.isFinite(reportedSum)) return reportedSum;
+
+  const numbers = String(previousPeriod?.fullNumber || "").split(",").map(Number).filter(Number.isFinite);
+  return numbers.length ? numbers.reduce((sum, number) => sum + number, 0) : null;
+});
+
+// IB-620：桌機 Keno Combinations 用一條式下注列，籌碼 teleport 進列裡；
+// 其他情況（手機、其他玩法）沿用外層 game/index.vue 給的 portal（手機底部 footer）。
+const isKenoCombinationsBar = computed(() => isKenoTab.value && !isKenoPick.value && isDesktop.value);
+const parentPortalEl = inject(PortalDomELSymbol, ref(null));
+provide(PortalDomELSymbol, computed(() => (
+  (isKenoCombinationsBar.value ? betSummaryRef.value?.chipSlotEl : null) || parentPortalEl.value
+)));
+
+const disabledShowTabWrapper = computed(() => ["KENO-combinations"].some(id => selectedGame.value.id === id))
+
+const shouldShowInlineBetSummary = computed(() => (
+  !isRegularPlayStyle.value || isOneDigitExactRegular.value || isResultNumberOneDigitAnyRegular.value || isBSOE.value || isKenoTab.value
+));
+const shouldShowHiddenBetSummary = computed(() => (
+  isRegularPlayStyle.value && !isOneDigitExactRegular.value && !isResultNumberOneDigitAnyRegular.value && !isBSOE.value && !isKenoTab.value
+));
+// 幸運選號採白名單：只在 useBetPlace.generateLuckyNumber 真的有對應分支、
+// 而且該分支寫的 state 就是當下版面在讀的玩法才露出。
+// Single 寫的是 selections、版面卻是 SingleBetInput(singleBetText)，BSOE 版面讀的是
+// bsoeSelections，兩者按了都不會有任何反應，所以整顆藏掉；Keno 的號碼是在注區上點的，本來就沒有。
+// 新增玩法時預設不顯示，補好 generateLuckyNumber 分支後再加進來。
+const LUCKY_NUMBER_PLAY_STYLE_TYPES = ["multiple", "normal"];
+const showLuckyNumber = computed(() => (
+  !isKenoTab.value
+  && (
+    LUCKY_NUMBER_PLAY_STYLE_TYPES.includes(selectedPlayStyle.value?.type)
+    || isOneDigitExactRegular.value
+    || isResultNumberOneDigitAnyRegular.value
+  )
+));
+const createPlayStyleKey = (playStyle = selectedPlayStyle.value) => (
+  playStyle ? `${playStyle.id}-${playStyle.type}` : "default"
+);
+const getPlayStyleGroupLabel = (group = "") => {
+  if (group.startsWith("exact")) return t("exact");
+  if (group === "position") return t("position");
+  if (group.startsWith("random")) return t("random");
+
+  return t(group);
+};
+const getPlayStyleGroupDisplayLabel = (group = "") => {
+  const baseLabel = getPlayStyleGroupLabel(group);
+  const isSelected = group === selectedPlayStyleGroup.value
+  const reqExp = new RegExp(`${baseLabel.toLowerCase()}`, "i");
+  const prefix = group.replace(reqExp, '').toUpperCase()
+  if (isKenoTab.value) return baseLabel
+
+  return isSelected ? `${baseLabel}${prefix ? `(${prefix})` : ''}` : baseLabel;
+};
+const isPositionGroupLabel = (group = "") => (
+  positionLabels.value.includes(group) || /^\d+(st|nd|rd|th)$/i.test(group)
+);
+const formatPlayStyleLabel = (playStyle, group) => {
+  if (isPositionGroupLabel(group)) return group;
+  if (isFanTanTab.value) return playStyle?.name
+
+  return playStyle?.name
+    ? t(playStyle.name)
+    : `${getPlayStyleGroupLabel(group)} ${digitCount.value}D`;
+};
+const getCombinationKey = (item) => (
+  typeof item === "object" && item !== null
+    ? item.key || item.number || item.combination
+    : item
+);
+const getCombinationNumber = (item) => (
+  typeof item === "object" && item !== null
+    ? item.number || item.combination || ""
+    : item
+);
+const getCombinationPositionLabel = (item) => (
+  typeof item === "object" && item !== null
+    ? item.positionLabel || item.sourceLabel || item.originalLabel || null
+    : null
+);
+const getCombinationImage = (item) => (
+  typeof item === "object" && item !== null && item.image ? item.image : undefined
+);
+const getCombinationDisplayNumber = (item) => (
+  typeof item === "object" && item !== null && item.displayRowNumber ? item.displayRowNumber : undefined
+)
+const getPositionIndex = (positionLabel) => {
+  const label = String(positionLabel || "");
+  const labelIndex = positionLabels.value.findIndex((item) => item === label);
+
+  if (labelIndex >= 0) return labelIndex;
+
+  const ordinalMatch = label.match(/^(\d+)(st|nd|rd|th)$/i);
+  if (ordinalMatch) return Math.max(0, Number(ordinalMatch[1]) - 1);
+
+  // 找不到位置不能當成第一位送出：1D Exact Normal 曾經漏帶 positionLabel，2nd 全被送成 "0,xx" 也看不出來。
+  // 回 -1，getBetContent 組不出內容，submitPhBet 會擋下整張單
+  return -1;
+};
+const isPhTwoDigitLottoBet = (playStyle) => (
+  isPhTwoDigitLotto(lotteryStore.lotteryDetail)
+  && ["2D_EXACT", "2D_ANY"].includes(playStyle?.id)
+);
+const isPhTwoDigitOneDigitExactBet = (playStyle) => (
+  isPhTwoDigitLotto(lotteryStore.lotteryDetail)
+  && playStyle?.id === "1D_EXACT"
+);
+const formatPhResultNumber = (value) => {
+  const number = String(value || "").match(/\d+/)?.[0] || "";
+  if (!number) return "";
+
+  return String(Number(number)).padStart(2, "0");
+};
+const formatPhTwoDigitBetContent = (value) => {
+  const rawValue = String(value || "").trim();
+  const separatedNumbers = rawValue.match(/\d+/g) || [];
+
+  if (separatedNumbers.length >= 2) {
+    return separatedNumbers
+      .slice(0, 2)
+      .map((number) => String(Number(number)).padStart(2, "0"))
+      .join(",");
+  }
+
+  const digits = rawValue.replace(/\D/g, "");
+  if (digits.length === 4) {
+    return digits.match(/\d{2}/g).join(",");
+  }
+
+  return rawValue;
+};
+// betContent 是「位置,內容」的玩法：PH 2D 的 1D Exact、1D Position、BSOE（FanTan 分頁另有自己的格式）
+const isPositionBet = (playStyle) => (
+  isPhTwoDigitOneDigitExactBet(playStyle)
+  || (!isFanTanTab.value && ["1D_POSITION", "BSOE"].includes(playStyle?.id))
+);
+const hasUnresolvedPosition = (item) => (
+  isPositionBet(getCombinationPlayStyle(item))
+  && getPositionIndex(getCombinationPositionLabel(item)) < 0
+);
+const getBetContent = (item, playStyle) => {
+  const number = getCombinationNumber(item);
+
+  if (isPhTwoDigitLottoBet(playStyle)) {
+    return formatPhTwoDigitBetContent(number);
+  }
+
+  if (isPhTwoDigitOneDigitExactBet(playStyle)) {
+    const positionIndex = getPositionIndex(getCombinationPositionLabel(item));
+    return positionIndex < 0 ? "" : `${positionIndex},${formatPhResultNumber(number)}`;
+  }
+
+  if (isFanTanTab.value) {
+    return number.replace('-', ',')
+  }
+
+  if (!["1D_POSITION", "BSOE"].includes(playStyle?.id)) {
+    return number;
+  }
+
+  const positionIndex = getPositionIndex(getCombinationPositionLabel(item));
+  return positionIndex < 0 ? "" : `${positionIndex},${number}`;
+};
+const getCombinationAmount = (item) => {
+  // Advance 的金額寫在 note 裡，購物車同步回來的 betAmounts / stake 都不能蓋過它
+  if (isAmountLockedRow(item)) return Math.max(0, Number(item.amount) || 0);
+
+  const inlineAmount = typeof item === "object" && item !== null ? item.amount : null;
+  const amount = Number(betAmounts.value[getCombinationKey(item)] ?? inlineAmount ?? stake.value);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  // FanTan / KENO Combinations 的金額已經在 useBetPlace 依各注 maxBet 夾過
+  if (isAmountDrivenOutsideRow(item)) return amount;
+  // IB-528：送單最後一道，不管金額從哪個欄位來都不能超過該玩法的 maxBet
+  return capToMaxBet(amount, getCombinationPlayStyle(item)?.maxBet);
+};
+const getCombinationPlayStyle = (item) => (
+  typeof item === "object" && item !== null
+    ? item.playStyle || selectedPlayStyle.value
+    : selectedPlayStyle.value
+);
+// 畫面上的賠率（購物車／投注摘要透過 provide 共用），Half payout 號碼顯示減半
+const getDisplayOdds = (item) => {
+  const playStyle = getCombinationPlayStyle(item);
+  const betContent = getBetContent(item, playStyle);
+  const changedOdds = oddsRateChangesByBetKey.value[`${playStyle?.id || ""}-${betContent}`];
+
+  // 300049 回來的 newBetOdd 已經是該號碼的最終賠率（half 已減半），直接用
+  if (changedOdds !== null && changedOdds !== undefined) return changedOdds;
+
+  const baseOdds = oddsRateChangesByPlayStyle.value[playStyle?.id]
+    ?? playStyle?.payoutRate
+    ?? playStyle?.betOdd
+    ?? currentOddsValue.value;
+
+  if (baseOdds === null || baseOdds === undefined) return baseOdds;
+
+  return getHotState(playStyle?.id, betContent).isHalf ? halfOdds(baseOdds) : baseOdds;
+};
+const getCombinationOdds = (item) => {
+  const playStyle = getCombinationPlayStyle(item);
+
+  /** keno pick [3~7] backend spec need uiBetOdd: 0 */
+  if (/^KENO_PICK_[3-7](?!\d)/.test(playStyle.id)) return 0
+
+  return getDisplayOdds(item);
+};
+provide(PH_BET_ODDS_KEY, {
+  getOdds: getDisplayOdds,
+});
+const getOddUpdatePlayStyleCode = (item) => item?.playStyleCode || item?.playStyleId || item?.id;
+const getOddUpdateValue = (item) => item?.newBetOdd ?? item?.betOdd ?? item?.payoutRate;
+const getOddUpdateKey = (item) => `${getOddUpdatePlayStyleCode(item) || ""}-${item?.betContent || ""}`;
+const getItemPlayStyle = (item) => (
+  typeof item === "object" && item !== null ? item.playStyle : null
+);
+const getCombinationDisplayLabel = (item, entry) => {
+  const itemPlayStyle = getItemPlayStyle(item);
+
+  if (itemPlayStyle?.name) return t(itemPlayStyle.name);
+
+  return formatPlayStyleLabel(entry.playStyle, entry.group);
+};
+const createEmptySelectionData = () => ({
+  groups: [],
+  combinations: [],
+});
+const createCartSelectionFromBetSelection = (selectionData = createEmptySelectionData()) => {
+  const label = formatPlayStyleLabel(selectedPlayStyle.value, selectedPlayStyleGroup.value);
+
+  return {
+    groups: selectionData.groups || [],
+    combinations: (selectionData.combinations || []).map((item, index) => ({
+      key: `selection-${getCombinationKey(item)}-${index}`,
+      sourceKey: getCombinationKey(item),
+      number: getCombinationNumber(item),
+      combination: getCombinationNumber(item),
+      positionLabel: typeof item === "object" && item !== null ? item.label : null,
+      displayLabel: label,
+      playStyleKey: createPlayStyleKey(),
+      playStyleGroup: selectedPlayStyleGroup.value,
+      playStyle: selectedPlayStyle.value,
+      digitCount: digitCount.value,
+      amount: typeof item === "object" && item !== null ? item.amount : null,
+      amountLocked: isAmountLockedRow(item),
+      label,
+    })),
+    invalidCount: selectionData.invalidCount || 0,
+    invalidEntries: selectionData.invalidEntries || [],
+  };
+};
+const regularCartSelection = computed(() => {
+  const entries = Object.values(regularSelectionsByPlayStyle.value);
+  const combinations = entries.flatMap((entry) => (
+    (entry.selectionData?.combinations || []).map((item) => ({
+      key: `${entry.key}-${getCombinationKey(item)}`,
+      sourceKey: getCombinationKey(item),
+      number: getCombinationNumber(item),
+      combination: getCombinationNumber(item),
+      positionLabel: typeof item === "object" && item !== null ? item.label : null,
+      displayLabel: getCombinationDisplayLabel(item, entry),
+      playStyleKey: entry.key,
+      playStyleGroup: entry.group,
+      playStyle: getItemPlayStyle(item) || entry.playStyle,
+      digitCount: entry.digitCount,
+      amount: typeof item === "object" && item !== null ? item.amount : null,
+      label: getCombinationDisplayLabel(item, entry),
+      ...(getCombinationImage(item) ? { image: getCombinationImage(item) } : {}),
+      ...(getCombinationDisplayNumber(item) ? { displayRowNumber: getCombinationDisplayNumber(item)}  : {}),
+    }))
+  ));
+
+  return {
+    groups: entries.map((entry) => ({
+      name: formatPlayStyleLabel(entry.playStyle, entry.group),
+      numbers: entry.selectionData?.combinations || [],
+      count: entry.selectionData?.combinations?.length || 0,
+      playStyleKey: entry.key,
+    })),
+    combinations,
+  };
+});
+const hasOpenableBetCart = computed(() => (
+  regularCartSelection.value.combinations.length > 0
+  && isRegularPlayStyle.value
+  && !isOneDigitExactRegular.value
+  && !isResultNumberOneDigitAnyRegular.value
+  && !isBSOE.value
+  && !isKenoTab.value
+));
+const currentBetCartSelection = computed(() => (
+  regularCartSelection.value.combinations.length
+    ? regularCartSelection.value
+    : createCartSelectionFromBetSelection(betSelection.value)
+));
+const shouldRenderBetCart = computed(() => (
+  currentBetCartSelection.value.combinations.length > 0
+  && (hasOpenableBetCart.value || isFooterBetCartVisible.value)
+));
+const shouldShowBetCart = computed(() => shouldRenderBetCart.value && isBetCartVisible.value);
+const hasPhBetSelection = computed(() => (
+  betSelection.value.combinations.length > 0
+  || regularCartSelection.value.combinations.length > 0
+));
+
+//第一个tab 是normal
+const getDefaultPlayStyle = (styles = [], group = "") => {
+  if (!styles.length) return null;
+  if (group === "exact") {
+    return styles.find((style) => style.type === "normal") || styles[0];
+  }
+
+  return styles[0];
+};
+
+const listenChangeTab = (tab) => {
+  selectedTab.value = tab;
+};
+const isMobileViewport = () => (
+  typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches
+);
+const handlePlayStyleGroupChange = async (group) => {
+  // KENO Pick 的 Pick 1~7 各是一種玩法（賠率不同），切過去就等於重新開一張單：
+  // 前一個 Pick 選的號碼不留在購物車／投注摘要裡，各 Pick 存的選號也一起清掉。
+  if (isKenoPick.value && group !== selectedPlayStyleGroup.value) {
+    handleClearCart();
+    stake.value = 1; // reset stake number
+  }
+
+  selectedPlayStyleGroup.value = group;
+};
+const handlePlayStyleArrowClick = async () => {
+  if (!isMobileViewport()) return;
+
+  await nextTick();
+  playStyleOptionsRef.value?.openMobileSelector?.();
+};
+
+const handleBetPlaceChange = (payload) => {
+  if (isRegularPlayStyle.value) {
+    const key = createPlayStyleKey();
+
+    if (payload.combinations?.length) {
+      regularSelectionsByPlayStyle.value = {
+        ...regularSelectionsByPlayStyle.value,
+        [key]: {
+          key,
+          group: selectedPlayStyleGroup.value,
+          playStyle: selectedPlayStyle.value,
+          digitCount: digitCount.value,
+          selectionData: payload,
+        },
+      };
+    } else {
+      const { [key]: removed, ...restSelections } = regularSelectionsByPlayStyle.value;
+      regularSelectionsByPlayStyle.value = restSelections;
+    }
+
+    betSelection.value = (isOneDigitExactRegular.value || isResultNumberOneDigitAnyRegular.value || isBSOE.value)
+      ? payload
+      : regularCartSelection.value;
+    return;
+  }
+
+  betSelection.value = payload;
+};
+const handleBetAmountsChange = (amounts) => {
+  betAmounts.value = amounts || {};
+};
+const sendBetPlaceCommand = (type, value = null, targetKey = null) => {
+  betPlaceCommand.value = {
+    type,
+    value,
+    targetKey,
+    timestamp: Date.now(),
+  };
+};
+// 注區驅動金額的玩法（FanTan / KENO Combinations）：購物車或投注摘要改金額後送回注區，
+// 由 useBetPlace 的 setFanTanAmount / setKenoCombinationAmount 依 maxBet 夾好再寫回來。
+const handleSetRowAmount = ({ key, playStyleKey, amount }) => {
+  sendBetPlaceCommand("set-amount", { id: key, amount }, playStyleKey || createPlayStyleKey());
+};
+const removeRegularSelectionFromCart = (playStyleKey, number) => {
+  const entry = regularSelectionsByPlayStyle.value[playStyleKey];
+  if (!entry) return;
+
+  const nextCombinations = (entry.selectionData?.combinations || []).filter((item) => getCombinationKey(item) !== number);
+
+  if (!nextCombinations.length) {
+    const { [playStyleKey]: removed, ...restSelections } = regularSelectionsByPlayStyle.value;
+    regularSelectionsByPlayStyle.value = restSelections;
+    return;
+  }
+
+  regularSelectionsByPlayStyle.value = {
+    ...regularSelectionsByPlayStyle.value,
+    [playStyleKey]: {
+      ...entry,
+      selectionData: {
+        ...entry.selectionData,
+        combinations: nextCombinations,
+        groups: (entry.selectionData.groups || []).map((group) => {
+          const numbers = (group.numbers || []).filter((item) => {
+            const itemKey = getCombinationKey(item);
+            const positionedItemKey = group.name ? `${group.name}-${itemKey}` : itemKey;
+
+            return itemKey !== number && positionedItemKey !== number;
+          });
+
+          return {
+            ...group,
+            numbers,
+            count: numbers.length,
+          };
+        }),
+      },
+    },
+  };
+};
+const handleRemoveCartItem = (item) => {
+  const number = typeof item === "string" ? item : item?.sourceKey || item?.number;
+  const targetKey = typeof item === "string" ? createPlayStyleKey() : item?.playStyleKey;
+
+  if (!number || !targetKey) return;
+
+  removeRegularSelectionFromCart(targetKey, number);
+  sendBetPlaceCommand("remove-one", number, targetKey);
+};
+const handleClearCart = () => {
+  regularSelectionsByPlayStyle.value = {};
+  betSelection.value = createEmptySelectionData();
+  betAmounts.value = {};
+  isFooterBetCartVisible.value = false;
+  sendBetPlaceCommand("clear-all");
+};
+const handleCloseBetCart = () => {
+  isBetCartVisible.value = false;
+  isFooterBetCartVisible.value = false;
+};
+const handleResetSelection = () => {
+  if (isRegularPlayStyle.value) {
+    const key = createPlayStyleKey();
+    const { [key]: removed, ...restSelections } = regularSelectionsByPlayStyle.value;
+    regularSelectionsByPlayStyle.value = restSelections;
+  }
+
+  betSelection.value = createEmptySelectionData();
+  betAmounts.value = {};
+  sendBetPlaceCommand("clear-selection");
+};
+// IB-280：toast 也帶上不合法的字串（最多 5 筆），手機抽屜看不到輸入框下方的提示
+const getInvalidEntriesMessage = (selection) => {
+  const preview = formatInvalidEntriesPreview(selection?.invalidEntries || []);
+  const text = t("single-bet-invalid-entries", [selection?.invalidCount || 0]);
+  return preview ? `${text} ${preview}` : text;
+};
+const handleBuyNow = () => {
+  // IB-280：手機從購物車抽屜按 Buy Now 時看不到輸入框下方的提示，這裡直接跳訊息
+  if ((currentBetCartSelection.value.invalidCount || 0) > 0) {
+    message.error(getInvalidEntriesMessage(currentBetCartSelection.value));
+    return;
+  }
+  betSummaryRef.value?.openConfirmPopup?.();
+};
+const handleGenerateLuckyNumber = () => {
+  sendBetPlaceCommand("generate-lucky-number");
+};
+const refreshHotNumbers = async () => {
+  const lotteryPeriodId = lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId;
+  if (!lotteryPeriodId) return;
+
+  const result = await getListHotNumber({ lotteryPeriodId });
+  lotteryStore.listHotNumber = result.data || [];
+};
+const createPhBetList = (sourceCombinations = currentBetCartSelection.value.combinations || []) => (
+  sourceCombinations.map((item) => {
+    const playStyle = getCombinationPlayStyle(item);
+
+    return {
+      lotteryPeriodId: lotteryStore.lotteryDetail?.lotteryPeriod?.lotteryPeriodId,
+      playStyleCode: playStyle?.id,
+      betContent: getBetContent(item, playStyle),
+      betAmount: getCombinationAmount(item),
+      betRemark: lotteryStore.order.remark || "",
+      uiBetOdd: getCombinationOdds(item),
+    };
+  }).filter((item) => (
+    item.lotteryPeriodId
+    && item.playStyleCode
+    && item.betContent !== ""
+    && item.betAmount > 0
+  ))
+);
+const clearPhBetState = () => {
+  regularSelectionsByPlayStyle.value = {};
+  betSelection.value = createEmptySelectionData();
+  betAmounts.value = {};
+  isBetCartVisible.value = false;
+  isFooterBetCartVisible.value = false;
+  sendBetPlaceCommand("clear-all");
+};
+const applyOddsRateChanges = (newBetOddResList = []) => {
+  const validUpdates = newBetOddResList.filter((item) => (
+    getOddUpdatePlayStyleCode(item)
+    && getOddUpdateValue(item) !== null
+    && getOddUpdateValue(item) !== undefined
+  ));
+
+  if (!validUpdates.length) return;
+
+  // Half payout 是單一號碼的賠率，不能寫進整個玩法的 fallback，否則同玩法所有格子都會變成減半
+  const playStyleUpdates = validUpdates.filter((item) => {
+    const { isHalf, isClosed } = getHotState(getOddUpdatePlayStyleCode(item), item?.betContent);
+    return !isHalf && !isClosed;
+  });
+
+  oddsRateChangesByPlayStyle.value = {
+    ...oddsRateChangesByPlayStyle.value,
+    ...Object.fromEntries(
+      playStyleUpdates.map((item) => [getOddUpdatePlayStyleCode(item), getOddUpdateValue(item)])
+    ),
+  };
+  oddsRateChangesByBetKey.value = {
+    ...oddsRateChangesByBetKey.value,
+    ...Object.fromEntries(
+      validUpdates.map((item) => [getOddUpdateKey(item), getOddUpdateValue(item)])
+    ),
+  };
+};
+const handlePlaceBetResult = async (result) => {
+  const resultCode = String(result.code);
+
+  if (resultCode === "0") {
+    accountStore.getBalanceData();
+    betSummaryRef.value?.closeConfirmPopup?.();
+
+    Swal.fire({
+      title: t("save-ticket-success"),
+      icon: "success",
+      showDenyButton: true,
+      denyButtonText: t("go-ticket"),
+      confirmButtonText: t("continue"),
+    }).then(async (swalResult) => {
+      if (swalResult.isDenied) {
+        await router.push({ name: "ticket", params: { locale: appStore.lang } });
+      }
+      clearPhBetState();
+    });
+    return;
+  }
+
+  // IB-575：處理到一半失敗（例如封盤），前面已成立的注單已扣款。
+  // 跟成功一樣清掉選號，避免玩家整張重送、重複下注已成立的號碼
+  if (isPartialPlaced(result)) {
+    accountStore.getBalanceData();
+    betSummaryRef.value?.closeConfirmPopup?.();
+
+    Swal.fire({
+      title: t("bet-partial-placed-title"),
+      html: partialPlacedHtml(result, t),
+      icon: "warning-red",
+      showDenyButton: true,
+      denyButtonText: t("go-ticket"),
+      confirmButtonText: t("ok"),
+    }).then(async (swalResult) => {
+      if (swalResult.isDenied) {
+        await router.push({ name: "ticket", params: { locale: appStore.lang } });
+      }
+      clearPhBetState();
+    });
+    return;
+  }
+
+  if (resultCode === "300026") {
+    result.data?.closedNumberResList?.forEach((item) => {
+      message.error(`『${t(item.playStyleCode)}』 ${t("isCloseNumber", [item.closedNumber])}`);
+    });
+    return;
+  }
+
+  if (resultCode === "300049") {
+    message.error(result.msg);
+    applyOddsRateChanges(result.data?.newBetOddResList || []);
+    betSummaryRef.value?.closeConfirmPopup?.();
+    return;
+  }
+
+  message.error(errorCodeMap[resultCode] ? t(errorCodeMap[resultCode]) : result.msg || t("place-order-fail"));
+};
+const submitPhBet = async (payload = null) => {
+  if (isSubmittingBet.value) return;
+
+  if ((lotteryStore.order.remark || "").length > 300) {
+    message.error(t("Note_limit"));
+    return;
+  }
+
+  // IB-280：Single 有任何一筆不合法就整批擋下，不能只送合法的、默默丟掉其他的。
+  if ((betSelection.value.invalidCount || 0) > 0) {
+    message.error(getInvalidEntriesMessage(betSelection.value));
+    return;
+  }
+
+  // 任何一注對不到位置就整批擋下（不能讓 createPhBetList 把它濾掉、只送其他注）
+  const sourceCombinations = payload?.combinations ?? currentBetCartSelection.value.combinations ?? [];
+  const unresolvedPositionItems = sourceCombinations.filter(hasUnresolvedPosition);
+  if (unresolvedPositionItems.length) {
+    console.error("[submitPhBet] bet position not found", unresolvedPositionItems);
+    message.error(t("bet-position-missing"));
+    return;
+  }
+
+  const betList = createPhBetList(payload?.combinations);
+  if (!betList.length) {
+    message.error(t("pls-add-1-number"));
+    return;
+  }
+
+  if (betList.some((item) => Number(item.betAmount) <= 0)) {
+    message.error(t("bet-amount-greater-0"));
+    return;
+  }
+
+  // 等開獎期間注區還留著讓使用者看盤，但這一期已經封盤 —— 送出前才擋，
+  // 讓使用者可以照常點選、只是不能真的下注。
+  if (isAwaitingDrawWindow(lotteryStore.lotteryDetail)) {
+    Swal.fire({
+      title: t("the-period-is-close"),
+      icon: "warning",
+      confirmButtonText: t("ok"),
+    });
+    return;
+  }
+
+  try {
+    if (!isPhTwoDigitLotto(lotteryStore.lotteryDetail) && betList.length > 401) {
+      message.error(t("error30025"));
+      return;
+    }
+    isSubmittingBet.value = true;
+    const result = await placeBet({ betList });
+    // 先拿到最新的 hot number 再處理結果：300049 的 applyOddsRateChanges 要靠它分出哪些是 Half payout 號碼
+    await refreshHotNumbers().catch((error) => console.log(error));
+    await handlePlaceBetResult(result);
+  } catch (error) {
+    message.error(error?.message || t("place-order-fail"));
+  } finally {
+    isSubmittingBet.value = false;
+
+  }
+};
+const openBetCartFromFooter = async () => {
+  if (!hasPhBetSelection.value) return false;
+
+  isFooterBetCartVisible.value = true;
+  isBetCartVisible.value = false;
+  await nextTick();
+  isBetCartVisible.value = true;
+  return true;
+};
+
+watch(
+  tabs,
+  (nextTabs) => {
+    if (!nextTabs.length) {
+      selectedTab.value = null;
+      return;
+    }
+
+    const currentTab = nextTabs.find((tab) => tab.id === selectedTab.value?.id);
+    selectedTab.value = currentTab || nextTabs[0];
+  },
+  { immediate: true }
+);
+watch(
+  selectedGame,
+  (game, previousGame) => {
+    selectedPlayStyleGroup.value = playStyleGroups.value[0] || "";
+    stake.value = 1;
+    isBetCartVisible.value = false;
+    regularSelectionsByPlayStyle.value = {};
+    betSelection.value = createEmptySelectionData();
+    betAmounts.value = {};
+
+    // 換期時 lotteryDetail 整包換掉，selectedGame 會重算出同 id 的新物件，上面把購物車清空了；
+    // 注區自己的選取（useBetPlace 的 kenoCombinationsSelections / fanTanSelections 等）也要一起清，
+    // 不然按鈕還亮著、金額角標還在，但購物車已經是空的。切分頁（id 不同）由 useBetPlace 自己處理，不動。
+    if (previousGame && game?.id === previousGame.id) {
+      sendBetPlaceCommand("clear-all");
+    }
+  },
+  { immediate: true }
+);
+watch(
+  currentPlayStyles,
+  (styles) => {
+    const currentStyle = styles.find((style) => (
+      style.id === selectedPlayStyle.value?.id
+      && style.type === selectedPlayStyle.value?.type
+    ));
+    selectedPlayStyle.value = currentStyle || getDefaultPlayStyle(styles, selectedPlayStyleGroup.value);
+  },
+  { immediate: true }
+);
+watch(
+  () => [
+    regularCartSelection.value.combinations.map((item) => item.key).join(","),
+    betSelection.value.combinations.map((item) => getCombinationKey(item)).join(","),
+    currentBetCartSelection.value.combinations.map((item) => item.key).join(","),
+    hasOpenableBetCart.value,
+    hasPhBetSelection.value,
+  ],
+  ([value]) => {
+    if (!hasPhBetSelection.value) {
+      isBetCartVisible.value = false;
+      isFooterBetCartVisible.value = false;
+    } else if (hasOpenableBetCart.value && isDesktop.value) {
+      isBetCartVisible.value = Boolean(value);
+    }
+
+    emit("mobile-cart-state-change", {
+      hasItems: hasPhBetSelection.value,
+      hasCartItems: hasOpenableBetCart.value,
+      count: currentBetCartSelection.value.combinations.length,
+    });
+  },
+  { immediate: true }
+);
+defineExpose({
+  openBetCartFromFooter,
+});
+</script>
+<style scoped>
+
+.ph-game-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    width: 100%;
+}
+
+.ph-game {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ph-game__hidden-summary {
+    display: none;
+}
+
+.ph-play-style {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: var(--box-shadow);
+}
+
+:deep(.ph-play-style__groups) {
+    margin-bottom: 0;
+    padding: 4px;
+    border-radius: 8px;
+    background: #e1e7ec;
+}
+
+/* :deep(.ph-play-style__group-inner) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+} */
+
+:deep(.ph-play-style__group-tab) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: #3d3d3d;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    flex: 1
+}
+
+:deep(.ph-play-style__group-tab.active),
+:deep(.ph-play-style__group-tab--active) {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+:deep(.ph-play-style__group-tab:hover) {
+    background: rgba(0, 153, 255, 0.16);
+    color: #3d3d3d;
+}
+
+:deep(.ph-play-style__group-tab.active:hover),
+:deep(.ph-play-style__group-tab--active:hover) {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+@media (max-width: 768px) {
+    .ph-game-layout {
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    .ph-play-style {
+        gap: 12px;
+        padding: 0 7px;
+        border-radius: 10px;
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: hidden;
+        box-sizing: border-box;
+    }
+
+    .ph-game {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    :deep(.ph-play-style__groups) {
+        padding: 4px;
+        border-radius: 8px;
+    }
+
+    :deep(.ph-play-style__group-inner) {
+        gap: 4px;
+    }
+
+    :deep(.ph-play-style__group-tab) {
+        position: relative;
+        min-height: 40px;
+        border-radius: 6px;
+        font-size: 14px;
+    }
+
+    :deep(.ph-play-style__group-tab--active) {
+        padding-right: 48px;
+    }
+
+    :deep(.ph-play-style__group-tab--active)::after {
+        display: none;
+    }
+
+    :deep(.ph-play-style__group-action) {
+        position: absolute;
+        top: 0;
+        right: 0;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 100%;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    :deep(.ph-play-style__group-action)::after {
+        width: 8px;
+        height: 8px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        content: "";
+        transform: translateY(-2px) rotate(45deg);
+    }
+}
+</style>
